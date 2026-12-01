@@ -1,0 +1,22 @@
+{
+  "name": "narsil",
+  "private": true,
+  "version": "0.0.1",
+  "description": "Narsil: a visual music workstation over Strudel, built with the Covi-pi-1 Design system. Work in progress.",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "publish": "npm run build && ./scripts/publish.sh narsil dist"
+  },
+  "dependencies": {
+    "@coviyarce/covi-pi-1-design": "file:vendor/coviyarce-covi-pi-1-design-3.1.2.tgz",
+    "lucide-vue-next": "1.0.0",
+    "vue": "3.5.44"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.10",
+    "vite": "8.3.5"
+  }
+}
