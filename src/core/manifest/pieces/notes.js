@@ -14,7 +14,7 @@ export default [
     icon: 'music',
     props: [
       { name: 'notes', label: 'Notes', method: 'n', docs: '/reference/#n', type: 'pattern', primary: true, default: '0 2 4 7' },
-      { name: 'key', label: 'Key', method: 'scale', docs: '/learn/tonal/#scalename', type: 'scale', default: 'g:minor' }
+      { name: 'key', label: 'Key', method: 'scale', docs: '/learn/tonal/#scalename', type: 'scale', primary: true, default: 'g:minor' }
     ],
     placement: 'new-track',
     glossary: 'A melody track made of notes. Type the notes as numbers, where 0 is the first note of the key, or pick them on the piano. The key decides which notes are allowed, so every note fits the scale.',
