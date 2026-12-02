@@ -19,6 +19,7 @@ export function createMockEngine(options = {}) {
     evaluate: [],
     setLive: [],
     setTempo: [],
+    setDisplay: [],
     play: [],
     stop: [],
     audition: [],
@@ -71,6 +72,9 @@ export function createMockEngine(options = {}) {
     },
     setTempo(bpm) {
       calls.setTempo.push({ bpm })
+    },
+    setDisplay(printed) {
+      calls.setDisplay.push({ code: printed.code })
     },
 
     async play() {

@@ -36,6 +36,8 @@ export interface Engine {
   setLive(nodeId: string, prop: string, value: number): boolean
   /** Tempo change: no evaluation. */
   setTempo(bpm: number): void
+  /** The text now shown on the OLED after a live reprint (no evaluation), so playing marks map onto it. */
+  setDisplay(printed: Printed): void
 
   // ---- transport ----
   play(): Promise<void>
