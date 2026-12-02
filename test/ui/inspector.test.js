@@ -204,7 +204,8 @@ describe('NsInspector', () => {
     setup('drum', { kit: { t: 'name', v: 'RolandTR909' } })
     const ro = wrapper.findAll('.ns-prop-readonly')
     expect(ro.length).toBeGreaterThan(0)
-    expect(wrapper.text()).toContain('RolandTR909')
+    expect(wrapper.find('[data-prop="rhythm"]').classes()).toContain('ns-prop-readonly')
+    expect(wrapper.find('[data-prop="kit"]').classes()).not.toContain('ns-prop-readonly')
   })
 })
 
