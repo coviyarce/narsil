@@ -1,0 +1,401 @@
+{
+  "version": 1,
+  "urlPrefix": "/samples",
+  "packs": [
+    {
+      "id": "uzu-drumkit",
+      "title": "uzu-drumkit",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "Unlicense",
+        "quote": "This is free and unencumbered software released into the public domain.",
+        "file": "LICENSE"
+      },
+      "credit": "uzu-drumkit (Unlicense; samples by mot4i, Switch Angel and Ludens), tidalcycles/uzu-drumkit",
+      "repo": "tidalcycles/uzu-drumkit",
+      "commit": "2f3e05c70ab4d73ad053a1467adec89bd27377a0",
+      "adds": "Clean electronic kit: bd, sd, hh, oh, cp, cr, rim, tom, cb, perc, brk (the sounds Strudel's own docs use as defaults).",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 41,
+        "mb": 2.6
+      }
+    },
+    {
+      "id": "tidal-drum-machines",
+      "title": "tidal-drum-machines",
+      "since": "0.1",
+      "class": "unstated",
+      "licence": {
+        "id": "none",
+        "quote": "No LICENSE file and no licence field on the GitHub repository (geikha/tidal-drum-machines, and the older ritchse/tidal-drum-machines). The README only says: \"A huge collection of Drum Machines for SuperDirt and Tidal\". The sounds are recordings of commercial drum machines.",
+        "file": null
+      },
+      "credit": "tidal-drum-machines, collected by ritchse and geikha",
+      "repo": "geikha/tidal-drum-machines",
+      "commit": "6577395a4d05031728ced2ec3e5637fa89d8be48",
+      "adds": "Classic drum machines. 0.1 mirrors TR-909 and TR-808 only (the trance and house staples); 0.2 mirrors all 73 machines. Bank names match the Strudel website: RolandTR909_bd, with aliases such as TR909_bd.",
+      "build": {
+        "kind": "machines",
+        "root": "machines",
+        "include": {
+          "0.1": [
+            "RolandTR909",
+            "RolandTR808"
+          ]
+        },
+        "aliases": {
+          "AJKPercusyn": "Percysyn",
+          "AkaiLinn": "Linn",
+          "AkaiMPC60": "MPC60",
+          "AkaiXR10": "XR10",
+          "AlesisHR16": "HR16",
+          "AlesisSR16": "SR16",
+          "BossDR110": "DR110",
+          "BossDR220": "DR220",
+          "BossDR55": "DR55",
+          "BossDR550": "DR550",
+          "CasioRZ1": "RZ1",
+          "CasioSK1": "SK1",
+          "CasioVL1": "VL1",
+          "DoepferMS404": "MS404",
+          "EmuDrumulator": "Drumulator",
+          "EmuSP12": "SP12",
+          "KorgDDM110": "DDM110",
+          "KorgKPR77": "KPR77",
+          "KorgKR55": "KR55",
+          "KorgKRZ": "KRZ",
+          "KorgM1": "M1",
+          "KorgMinipops": "Minipops",
+          "KorgPoly800": "Poly800",
+          "KorgT3": "T3",
+          "Linn9000": "9000",
+          "LinnLM1": "LM1",
+          "LinnLM2": "LM2",
+          "MoogConcertMateMG1": "ConcertMateMG1",
+          "OberheimDMX": "DMX",
+          "RhodesPolaris": "Polaris",
+          "RhythmAce": "Ace",
+          "RolandCompurhythm1000": "Compurhythm1000",
+          "RolandCompurhythm78": "Compurhythm78",
+          "RolandCompurhythm8000": "Compurhythm8000",
+          "RolandD110": "D110",
+          "RolandD70": "D70",
+          "RolandDDR30": "DDR30",
+          "RolandJD990": "JD990",
+          "RolandMC202": "MC202",
+          "RolandMC303": "MC303",
+          "RolandMT32": "MT32",
+          "RolandR8": "R8",
+          "RolandS50": "S50",
+          "RolandSH09": "SH09",
+          "RolandSystem100": "System100",
+          "RolandTR505": "TR505",
+          "RolandTR606": "TR606",
+          "RolandTR626": "TR626",
+          "RolandTR707": "TR707",
+          "RolandTR727": "TR727",
+          "RolandTR808": "TR808",
+          "RolandTR909": "TR909",
+          "SakataDPM48": "DPM48",
+          "SequentialCircuitsDrumtracks": "CircuitsDrumtracks",
+          "SequentialCircuitsTom": "CircuitsTom",
+          "SimmonsSDS400": "SDS400",
+          "SimmonsSDS5": "SDS5",
+          "SoundmastersR88": "R88",
+          "UnivoxMicroRhythmer12": "MicroRhythmer12",
+          "ViscoSpaceDrum": "SpaceDrum",
+          "XdrumLM8953": "LM8953",
+          "YamahaRM50": "RM50",
+          "YamahaRX21": "RX21",
+          "YamahaRX5": "RX5",
+          "YamahaRY30": "RY30",
+          "YamahaTG33": "TG33"
+        }
+      },
+      "est": {
+        "files_0_1": 196,
+        "mb_0_1": 19.3,
+        "files": 2774,
+        "mb": 251.8
+      }
+    },
+    {
+      "id": "pad",
+      "title": "switchangel/pad",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "Unlicense",
+        "quote": "This is free and unencumbered software released into the public domain.",
+        "file": "LICENSE"
+      },
+      "credit": "pad by Switch Angel (Unlicense), switchangel/pad",
+      "repo": "switchangel/pad",
+      "commit": "4f1b7bbddc72556a4246cc24e5ef282812f44d80",
+      "adds": "Five long pads, bank swpad. Good under trance and ambient.",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 5,
+        "mb": 19.7
+      }
+    },
+    {
+      "id": "breaks",
+      "title": "switchangel/breaks",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "Unlicense",
+        "quote": "This is free and unencumbered software released into the public domain.",
+        "file": "LICENSE"
+      },
+      "credit": "breaks by Switch Angel (Unlicense), switchangel/breaks",
+      "repo": "switchangel/breaks",
+      "commit": "13784b105c6f55eb20653a510f70e6df1f1b6e32",
+      "adds": "Five two-bar breakbeats normalised to -12 dB, bank breaks.",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 5,
+        "mb": 2.6
+      }
+    },
+    {
+      "id": "piano",
+      "title": "piano (Salamander Grand)",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "CC-BY-3.0",
+        "quote": "License: CC-by <http://creativecommons.org/licenses/by/3.0/> Author: Alexander Holm (felixroos/dough-samples README, section piano; source https://archive.org/details/SalamanderGrandPianoV3)",
+        "file": null
+      },
+      "credit": "Salamander Grand Piano V3 by Alexander Holm, CC BY 3.0 (https://archive.org/details/SalamanderGrandPianoV3), as packaged in felixroos/dough-samples",
+      "repo": "felixroos/dough-samples",
+      "commit": "9eacfc86ec4393e68a463ff52b01c19cfaa77f38",
+      "adds": "Sampled grand piano, 30 mp3 notes, the sound behind Strudel's .piano(). Needs the credit line in About.",
+      "build": {
+        "kind": "map",
+        "mapFile": "piano.json",
+        "mapRoot": "piano"
+      },
+      "est": {
+        "files": 29,
+        "mb": 5.5
+      }
+    },
+    {
+      "id": "sonic-pi",
+      "title": "Sonic Pi samples",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "CC0-1.0",
+        "quote": "The samples prefixed with `arovane_` have been kindly donated by Uwe Zahn (Arovane) under a Creative Commons 0 license. ... All other samples in this directory are from http://freesound.org and have also been placed in the public domain via the Creative Commons 0 License: http://creativecommons.org/publicdomain/zero/1.0/ (sonic-pi-net/sonic-pi, etc/samples/README.md). The README links each sample to its freesound page.",
+        "file": "etc/samples/README.md"
+      },
+      "credit": "Sonic Pi sample set (CC0), sonic-pi-net/sonic-pi etc/samples; individual freesound authors listed in the upstream README",
+      "repo": "sonic-pi-net/sonic-pi",
+      "commit": "e8d303f36b5c373f71ce8d78c16aa104c2dcd437",
+      "adds": "206 FLAC one-shots and loops, all CC0: 15 kicks (bd_tek, bd_haus, bd_klub, bd_zum, bd_fat, bd_boom, bd_gas ...), 21 hi-hats (hat_*), electronic percussion (elec_*), acoustic drum kit (drum_*), 12 loops (loop_amen, loop_breakbeat, loop_industrial ...), pads and fx. The best clear-licence source of EDM-style kicks found.",
+      "build": {
+        "kind": "files",
+        "root": "etc/samples",
+        "keyMode": "stem",
+        "exts": [
+          ".flac",
+          ".wav"
+        ]
+      },
+      "est": {
+        "files": 206,
+        "mb": 35.0
+      }
+    },
+    {
+      "id": "meadowlark",
+      "title": "Meadowlark kickmess kicks",
+      "since": "0.1",
+      "class": "clear",
+      "licence": {
+        "id": "CC0-1.0",
+        "quote": "All samples and presets found in this repo are licensed under the Creative Commons Zero (CC0) license. (BillyDM/meadowlark-factory-library README and LICENSE)",
+        "file": "LICENSE"
+      },
+      "credit": "Meadowlark Factory Library (CC0), BillyDM/meadowlark-factory-library",
+      "repo": "BillyDM/meadowlark-factory-library",
+      "commit": "9e99c929508cd6c59bffd8cd953525b712bf9af1",
+      "adds": "17 synthesised one-shot kicks in three families: kickmess_deep (7), kickmess_snappy (7), kickmess_distorted (3). Short and tight; useful as a punchy layer under a longer kick.",
+      "build": {
+        "kind": "files",
+        "root": "Drums - One Shot/Kicks",
+        "keyMode": "dir",
+        "dirMap": {
+          "Deep": "kickmess_deep",
+          "Snappy": "kickmess_snappy",
+          "Distorted": "kickmess_distorted"
+        }
+      },
+      "est": {
+        "files": 17,
+        "mb": 1.2
+      }
+    },
+    {
+      "id": "vcsl",
+      "title": "VCSL (percussion and a few melodic sets)",
+      "since": "0.2",
+      "class": "clear",
+      "licence": {
+        "id": "CC0-1.0",
+        "quote": "LICENSE: CC0 general-purpose (sgossner/VCSL, Virtual Community Sample Library; also stated in Strudel's own prebake.mjs)",
+        "file": "LICENSE"
+      },
+      "credit": "Versilian Community Sample Library (CC0), sgossner/VCSL",
+      "repo": "sgossner/VCSL",
+      "commit": "c1ea7bcc3c7309650ab0da9d15c9cd1fbc4a4c7e",
+      "adds": "Real percussion and orchestral hits. The whole library is 4 GB (2.6 GB in Strudel's map), so only a chosen subset is mirrored: hand and world percussion, shakers, bells, mallets, one harp.",
+      "build": {
+        "kind": "map",
+        "mapFrom": {
+          "repo": "felixroos/dough-samples",
+          "commit": "9eacfc86ec4393e68a463ff52b01c19cfaa77f38",
+          "file": "vcsl.json"
+        },
+        "keys": [
+          "bassdrum1",
+          "bongo",
+          "conga",
+          "darbuka",
+          "framedrum",
+          "agogo",
+          "cabasa",
+          "cajon",
+          "clap",
+          "clave",
+          "cowbell",
+          "guiro",
+          "glockenspiel",
+          "handbells",
+          "hihat",
+          "kalimba",
+          "marimba",
+          "shaker_large",
+          "shaker_small",
+          "sleighbells",
+          "tambourine",
+          "tambourine2",
+          "woodblock",
+          "vibraphone",
+          "harp"
+        ]
+      },
+      "est": {
+        "files": 303,
+        "mb": 69.2
+      }
+    },
+    {
+      "id": "garden",
+      "title": "garden (mot4i)",
+      "since": "0.2",
+      "class": "clear",
+      "licence": {
+        "id": "custom-attribution",
+        "quote": "You are free to use, share, and adapt the samples, as long as you credit the source. (mot4i/garden README; no LICENSE file, no GitHub licence field)",
+        "file": null
+      },
+      "credit": "garden by mot4i, https://github.com/mot4i/garden",
+      "repo": "mot4i/garden",
+      "commit": "e1e1ad2bdb2b09106d3bdd8e076f862c39e9ef13",
+      "adds": "Re-amped analog one-shots: garden_bd, garden_sd, garden_hh and more. Informal licence in the README only, treat as credit-required.",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 58,
+        "mb": 29.1
+      }
+    },
+    {
+      "id": "dirt-samples",
+      "title": "Dirt-Samples",
+      "since": "0.2",
+      "class": "unstated",
+      "licence": {
+        "id": "none",
+        "quote": "No LICENSE file and no licence field on tidalcycles/Dirt-Samples. The README says only: \"Set of samples used in SuperDirt and the TidalCycles tutorials.\" Origins are mixed and mostly undocumented.",
+        "file": null
+      },
+      "credit": "Dirt-Samples, TidalCycles community",
+      "repo": "tidalcycles/Dirt-Samples",
+      "commit": "c74fc80f8db8038f6a33648ffef5ac00a07ad402",
+      "adds": "The classic Tidal set: 217 folders. For trance and EDM see gabba, hardkick, clubkick, popkick, reverbkick, house, rave, rave2, ravemono, techno, hoover, stab, jvbass. Folder names collide with uzu-drumkit (bd, sd, hh ...): register Dirt first, uzu-drumkit after.",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 2038,
+        "mb": 233.4
+      }
+    },
+    {
+      "id": "mridangam",
+      "title": "mridangam (mrid)",
+      "since": "0.2",
+      "class": "clear",
+      "licence": {
+        "id": "CC-BY-SA-4.0",
+        "quote": "Samples (c) Arthur Carabott 2022. Performer: Harishankar V Menon. Shared under a creative commons attribution share-alike license. (yaxu/mrid README; version 4.0 per felixroos/dough-samples README)",
+        "file": null
+      },
+      "credit": "Mridangam samples (c) Arthur Carabott 2022, performer Harishankar V Menon, CC BY-SA 4.0 (https://www.arthurcarabott.com/konnakkol/)",
+      "repo": "yaxu/mrid",
+      "commit": "5ba409cabb2893e6e8a52a15a2812c35585cdadb",
+      "adds": "Konnakkol and mridangam hits. Share-alike: if Narsil ever publishes these, the share-alike condition applies to the samples.",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 131,
+        "mb": 39.7
+      }
+    },
+    {
+      "id": "uzu-wavetables",
+      "title": "uzu-wavetables",
+      "since": "0.2",
+      "class": "unstated",
+      "licence": {
+        "id": "none",
+        "quote": "No LICENSE file on tidalcycles/uzu-wavetables. The README credits Adventure Kid (AKWF-FREE, which is CC0) for the wt_vgame single-cycle waveforms and does not state the origin of the others.",
+        "file": null
+      },
+      "credit": "uzu-wavetables, TidalCycles community; wt_vgame waveforms by Adventure Kid (AKWF)",
+      "repo": "tidalcycles/uzu-wavetables",
+      "commit": "3432ce3f35746356728f9bea3fea4b76624f98cd",
+      "adds": "Single-cycle wavetables for the wavetable synth (wt_* names).",
+      "build": {
+        "kind": "map",
+        "mapFile": "strudel.json"
+      },
+      "est": {
+        "files": 16,
+        "mb": 6.3
+      }
+    }
+  ]
+}
