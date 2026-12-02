@@ -23,7 +23,8 @@ const { store, engine, manifest, print } = props.app
 const outer = ref(66) // left and centre columns | OLED column (about 34 percent)
 const inner = ref(26) // Tree and Palette (about 230 px at 1366) | Rack and Inspector
 const left = ref(50)
-const centre = ref(60)
+// Rack (top) | Inspector (bottom). On a short screen (up to 900 px) the Inspector gets 60 percent: its knobs need the room.
+const centre = ref(typeof innerHeight === 'number' && innerHeight <= 900 ? 40 : 55)
 const recording = ref(false)
 
 const program = computed(() => store.program.value)

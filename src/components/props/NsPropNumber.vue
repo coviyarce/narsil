@@ -144,6 +144,9 @@ onBeforeUnmount(endDrag)
 <style scoped>
 .ns-prop { display: grid; gap: var(--cp-space-2, 8px); align-content: start; }
 .ns-prop__title { margin: 0; color: var(--cp-ink); }
+@media (max-height: 900px) {
+  .ns-prop__title { font-size: 0.85rem; line-height: 1.35; }
+}
 .ns-prop__label { font-weight: 600; }
 .ns-prop__value { margin-inline-start: var(--cp-space-2, 8px); font-variant-numeric: tabular-nums; }
 .ns-prop__code { font-family: var(--cp-font-mono, monospace); }

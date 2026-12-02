@@ -6,7 +6,7 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { CpChassis, CpEncoder, CpKey, CpKnob, CpLink, CpSwitch, CpTapeCounter, CpTransport } from '@coviyarce/covi-pi-1-design'
 import { findNode, tracksOf } from '../../core/tree/index.js'
-import { POSITIONS, formatValue, posToValue, valueToPos } from '../props/curve.js'
+import { POSITIONS, formatValue, knobStep, posToValue, valueToPos } from '../props/curve.js'
 
 const props = defineProps({
   /** The store: program (a ref), state, manifest, canRiser, setProp, beginDrag, endDrag, commit, play, stop, killKick, riser, drop, setNextBar. */
@@ -164,12 +164,6 @@ const pins = computed(() =>
     return [{ key: `${pin.nodeId}:${pin.prop}`, nodeId: pin.nodeId, prop: pin.prop, label: `${piece.label} ${def.label.toLowerCase()}`, range, value, v }]
   })
 )
-
-/** The knob runs on 0..1000 positions; one key press moves at least one step of the property (or one position). */
-function knobStep(range) {
-  const span = range.max - range.min
-  return range.step && range.curve !== 'log' && span > 0 ? Math.max(1, Math.round((POSITIONS * range.step) / span)) : 1
-}
 
 function writePin(pin, position) {
   const v = posToValue(position, pin.range)
