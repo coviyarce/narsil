@@ -23,7 +23,7 @@ export default [
       }
     ],
     placement: 'on-track',
-    glossary: 'Makes the tone itself. The wave sets the character: sine is pure and soft, square is hollow, sawtooth is bright and buzzy, and supersaw stacks many saw waves for a big trance sound.',
+    glossary: 'Gives a Notes track its tone: sine is pure and soft, square is hollow, sawtooth is bright and buzzy, and supersaw stacks many saw waves for a big trance sound. Put it on a Notes track; on a Drum track it replaces the drum sound.',
     example: 'note("c3 e3 g3 c4").s("sawtooth")',
     macros: ['wave'],
     phase: '0.1',

@@ -15,7 +15,7 @@ export default [
     props: [{ name: 'amount', label: 'Amount', type: 'pattern', default: '7', primary: true }],
     placement: 'in-pattern',
     glossary: 'Takes a number away from every note in a pattern. Subtracting 7 from a note moves it down a fifth, and a pattern such as "<7 5>" changes the amount each cycle.',
-    example: 'n("7 9 11").sub("<7 5>")',
+    example: 'n("7 9 11".sub("<7 5>")).scale("g:minor")',
     phase: '0.1',
     lifecycle: 'narsil'
   }
