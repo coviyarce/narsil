@@ -1,18 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="system">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Narsil · engine spike</title>
+    <title>Narsil · Phase 0 spike</title>
   </head>
   <body>
-    <h1>Narsil engine spike (P1)</h1>
-    <p>Plays a trance program through real Strudel (synths only until the sample mirror exists).</p>
-    <button id="play" type="button">Play</button>
-    <button id="stop" type="button">Stop</button>
-    <label>Acid depth <input id="depth" type="range" min="0" max="9" step="0.1" value="4" /></label>
-    <pre id="log" aria-live="polite"></pre>
-    <script type="module" src="./spike.js"></script>
+    <div id="app"></div>
+    <script type="module" src="./main.js"></script>
   </body>
 </html>
