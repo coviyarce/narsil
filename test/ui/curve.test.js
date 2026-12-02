@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { POSITIONS, decimals, formatValue, posToValue, snap, valueToPos } from '../../src/components/props/curve.js'
+import { POSITIONS, decimals, formatValue, knobStep, posToValue, snap, valueToPos } from '../../src/components/props/curve.js'
 
 const cutoff = { min: 20, max: 20000, step: 1, curve: 'log', unit: 'Hz' }
 
@@ -67,5 +67,30 @@ describe('knob curve maths', () => {
     expect(formatValue(800, cutoff)).toBe('800 Hz')
     expect(formatValue(0.2, { min: 0, max: 4, step: 0.01, unit: 's' })).toBe('0.20 s')
     expect(formatValue(-3.5, { min: -9, max: 9, step: 0.1 })).toBe('-3.5')
+  })
+})
+
+describe('knobStep (keyboard step in positions)', () => {
+  it('is the step share of the span for a linear range, never below 1', () => {
+    expect(knobStep({ min: 0, max: 9, step: 0.1 })).toBe(12) // 11.1 positions, rounded up
+    expect(knobStep({ min: 0, max: 1, step: 0.01 })).toBe(10)
+    expect(knobStep({ min: 0, max: 20000, step: 1 })).toBe(1)
+    expect(knobStep({ min: 0, max: 1 })).toBe(1)
+  })
+
+  it('for a log range uses the step width at the bottom of the range', () => {
+    expect(knobStep({ min: 20, max: 20000, step: 1, curve: 'log' })).toBe(8)
+  })
+
+  it('moves the snapped value on every arrow key, up and down, over a whole range', () => {
+    for (const r of [{ min: 0, max: 9, step: 0.1 }, { min: 0, max: 1, step: 0.01 }, { min: 20, max: 20000, step: 1, curve: 'log' }, { min: -12, max: 12, step: 0.5 }]) {
+      const k = knobStep(r)
+      for (let p = 0; p <= POSITIONS - k; p += 7) {
+        expect(posToValue(p + k, r), `${r.min}..${r.max} at ${p} up`).toBeGreaterThan(posToValue(p, r))
+      }
+      for (let p = POSITIONS; p >= k; p -= 7) {
+        expect(posToValue(p - k, r), `${r.min}..${r.max} at ${p} down`).toBeLessThan(posToValue(p, r))
+      }
+    }
   })
 })

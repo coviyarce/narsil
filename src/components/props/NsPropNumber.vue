@@ -3,7 +3,7 @@
 // entry, a Live toggle (num <-> live) and a Pin to Perform key. The code holds the real value; the knob never does.
 import { computed, onBeforeUnmount } from 'vue'
 import { CpKey, CpKnob, CpLink, CpNumberField, CpToggleButton } from '@coviyarce/covi-pi-1-design'
-import { POSITIONS, formatValue, posToValue, valueToPos } from './curve.js'
+import { POSITIONS, formatValue, knobStep, posToValue, valueToPos } from './curve.js'
 
 const props = defineProps({
   /** The manifest property. */
@@ -101,7 +101,7 @@ onBeforeUnmount(endDrag)
         :model-value="pos"
         :min="0"
         :max="POSITIONS"
-        :step="1"
+        :step="knobStep(range)"
         :label="label"
         hide-label
         :format="knobFormat"
