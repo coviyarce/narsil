@@ -5,7 +5,11 @@ import '@coviyarce/covi-pi-1-design/tokens.css'
 import '@coviyarce/covi-pi-1-design/base.css'
 import './shell.css'
 import ShellView from '../views/ShellView.vue'
-import { createMockEngine } from '../engine/mock.js'
+import { composeApp, SAMPLE_MAPS } from './compose.js'
+import { createEngine } from '../engine/engine.js'
 
-// The mock engine until the real one (src/engine/live.js) is wired in by the lead.
-createApp(ShellView, { engine: createMockEngine() }).mount('#app')
+const app = composeApp({ engine: createEngine({ sampleMaps: SAMPLE_MAPS }) })
+createApp(ShellView, { app }).mount('#app')
+// Handles for the browser checks (store, engine, evaluation counter); the app never reads them.
+// @ts-ignore
+window.__narsil = app

@@ -25,20 +25,17 @@ body { margin: 0; }
 .ns-pane__hint { margin: 0; max-width: 46ch; color: var(--cp-ink-muted); line-height: 1.5; font-size: 0.9rem; }
 
 .ns-oled { display: grid; gap: var(--cp-space-3); align-content: start; }
-.ns-oled__screen { display: grid; gap: var(--cp-space-2); }
-.ns-oled__code { margin: 0; font-family: var(--cp-font-mono); font-size: 12px; line-height: 1.5; color: var(--cp-oled-ink); }
-.ns-oled__scope {
-  height: 96px; display: grid; place-items: center; text-align: center; padding: var(--cp-space-2); box-sizing: border-box;
-  font-family: var(--cp-font-mono); font-size: 12px; color: var(--cp-oled-ink); background: var(--cp-oled-line);
-  border-radius: var(--cp-radius-key);
-}
 
 .ns-perform { margin: var(--cp-space-2); }
 .ns-perform__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cp-space-4) var(--cp-space-6); }
 .ns-perform__title { margin: 0; font-family: var(--cp-font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cp-ink); }
 .ns-perform__group { display: flex; align-items: center; gap: var(--cp-space-3); }
-.ns-perform__pins { margin: 0; color: var(--cp-ink); font-size: 0.9rem; max-width: 22ch; line-height: 1.35; }
+.ns-perform__pins { display: flex; align-items: center; gap: var(--cp-space-4); }
+.ns-perform__empty { margin: 0; color: var(--cp-ink); font-size: 0.9rem; max-width: 22ch; line-height: 1.35; }
+.ns-perform__tape { min-width: 0; }
+.ns-perform__take { font-size: 0.9rem; }
 .ns-perform__reason { margin: var(--cp-space-2) 0 0; color: var(--cp-ink); font-size: 0.875rem; }
+.ns-perform__status { margin: var(--cp-space-1) 0 0; min-height: 1.25em; color: var(--cp-ink); font-size: 0.875rem; }
 
 .ns-topbar-voice { display: inline-flex; align-items: center; gap: var(--cp-space-2); }
 

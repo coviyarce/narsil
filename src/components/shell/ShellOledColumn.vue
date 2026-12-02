@@ -1,19 +1,24 @@
 <script setup>
+// The right column: the screen (NsOled: code with its highlights, scope, state word) and the output meter as its own glass.
 import { onBeforeUnmount, onMounted, reactive } from 'vue'
-import { CpDisplay, CpStereoMeter } from '@coviyarce/covi-pi-1-design'
+import { CpStereoMeter } from '@coviyarce/covi-pi-1-design'
+import NsOled from '../oled/NsOled.vue'
 
 const props = defineProps({
+  store: { type: Object, required: true },
   engine: { type: Object, required: true },
-  projectName: { type: String, default: 'Trance sketch' },
-  bpm: { type: Number, default: 140 }
+  /** The printer's output: { code, spans }. */
+  printed: { type: Object, required: true },
+  keyLabel: { type: String, default: '' },
+  recording: { type: Boolean, default: false }
 })
 
 const out = reactive({ left: -Infinity, right: -Infinity })
 let raf = 0
 function frame() {
   const l = props.engine.levels()
-  out.left = l.left
-  out.right = l.right
+  if (l.left !== out.left) out.left = l.left
+  if (l.right !== out.right) out.right = l.right
   raf = requestAnimationFrame(frame)
 }
 onMounted(() => { raf = requestAnimationFrame(frame) })
@@ -23,14 +28,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf))
 <template>
   <div class="ns-oled">
     <h2 class="ns-pane__title">Screen</h2>
-    <CpDisplay label="Narsil">
-      <template #title>{{ projectName }}</template>
-      <template #aside>{{ bpm }} BPM · G min</template>
-      <div class="ns-oled__screen">
-        <p class="ns-oled__code">The code Narsil writes for you will appear here, one line per piece.</p>
-        <div class="ns-oled__scope" data-testid="scope">Live sound wave</div>
-      </div>
-    </CpDisplay>
+    <NsOled :store="store" :engine="engine" :printed="printed" :key-label="keyLabel" :recording="recording" />
     <CpStereoMeter label="Output" :left="out.left" :right="out.right" />
   </div>
 </template>
