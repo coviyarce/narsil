@@ -6,7 +6,19 @@ import type { Printed, Span, VoiceMode } from './tree'
 
 export interface EvalResult { ok: boolean; error?: { message: string; nodeId?: string } }
 
-export interface PlayingMark { nodeId: string; span: Span } // a token sounding now
+/** A token sounding now. `span` is in the DISPLAYED text (the engine maps from evaluated text; null-mapped marks
+ *  are dropped). `prop` and `offset` locate it inside the node's property for editors such as the sequencer. */
+export interface PlayingMark { nodeId: string; span: Span; prop?: string; offset?: number }
+
+export type VoiceStatus = 'off' | 'asking' | 'on' | 'blocked' | 'notfound' | 'error'
+export interface VoiceState {
+  status: VoiceStatus
+  mode: VoiceMode
+  headphonesAcknowledged: boolean
+  inputId?: string
+  outputId?: string
+  message?: string // plain-language reason for blocked / notfound / error
+}
 
 export interface Levels { left: number; right: number } // dBFS, -Infinity when silent
 
@@ -54,9 +66,19 @@ export interface Engine {
   setVoice(prop: 'level' | 'echo' | 'space' | 'lowcut', value: number): void
   voiceLevel(): number // dBFS
   onDevicesChange(cb: () => void): () => void
+  /** Stop the microphone and release the device (the browser's mic indicator goes off). */
+  disableMic(): void
+  /** The one-time headphone warning was confirmed; only then may the monitor be Full. */
+  acknowledgeHeadphones(): void
+  voiceState(): VoiceState
+  onVoiceChange(cb: (state: VoiceState) => void): () => void
 
   // ---- recording (5.2) ----
   startRecording(): void
   stopRecording(): Promise<Blob> // WebM/Opus (MP4 on Safari)
   readonly recording: boolean
+  recordingExtension(): 'webm' | 'ogg' | 'mp4'
+
+  /** Tear down the audio graph, listeners, timers and the mic; queued work never runs after this. */
+  dispose(): void
 }
