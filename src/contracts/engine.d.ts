@@ -1,0 +1,62 @@
+// Narsil contract: the engine as the UI sees it (PLAN.md 3.3, 3.7, 3.8, 5). Frozen at the end of Phase 0.
+// The UI never imports Strudel; it only uses this interface. src/engine/mock.js implements it without sound so UI
+// packages can start before the real engine is finished.
+
+import type { Printed, Span, VoiceMode } from './tree'
+
+export interface EvalResult { ok: boolean; error?: { message: string; nodeId?: string } }
+
+export interface PlayingMark { nodeId: string; span: Span } // a token sounding now
+
+export interface Levels { left: number; right: number } // dBFS, -Infinity when silent
+
+export interface AudioDevice { id: string; label: string }
+
+export interface Engine {
+  /** Boot on the first user gesture; loads samples from the local mirror. */
+  boot(): Promise<void>
+  readonly booted: boolean
+
+  // ---- the three speeds (3.7) ----
+  /** Structure change: evaluate the printed program. Never starts playback when stopped. */
+  evaluate(printed: Printed, isPlaying: boolean): Promise<EvalResult>
+  /** Live property change: writes the slider store, no evaluation. Returns false if the slider is unknown. */
+  setLive(nodeId: string, prop: string, value: number): boolean
+  /** Tempo change: no evaluation. */
+  setTempo(bpm: number): void
+
+  // ---- transport ----
+  play(): Promise<void>
+  stop(): void
+  readonly playing: boolean
+  /** Run fn about 50 ms before the next cycle boundary (Perform: Next bar, Kill kick, DROP). */
+  atNextCycle(fn: () => void): void
+
+  // ---- read-outs, polled from one frame loop ----
+  playingMarks(): PlayingMark[]
+  /** Fills buf with the master's waveform, trigger-aligned. */
+  readScope(buf: Float32Array): void
+  levels(): Levels
+  /** Playhead per track node id, 0..15 within the bar, -1 when stopped. */
+  playheads(): Record<string, number>
+
+  // ---- audition (Palette) ----
+  /** Play a snippet for one bar on its own, or preview a piece on a track for one bar without changing the tree. */
+  audition(printed: Printed, bars?: number): Promise<void>
+
+  // ---- voice (5.3) ----
+  enableMic(): Promise<{ ok: boolean; blocked?: boolean; error?: string }>
+  inputs(): Promise<AudioDevice[]>
+  outputs(): Promise<AudioDevice[]>
+  setInput(id: string): Promise<void>
+  setOutput(id: string): Promise<boolean> // false when setSinkId is unsupported
+  setVoiceMode(mode: VoiceMode): void
+  setVoice(prop: 'level' | 'echo' | 'space' | 'lowcut', value: number): void
+  voiceLevel(): number // dBFS
+  onDevicesChange(cb: () => void): () => void
+
+  // ---- recording (5.2) ----
+  startRecording(): void
+  stopRecording(): Promise<Blob> // WebM/Opus (MP4 on Safari)
+  readonly recording: boolean
+}
