@@ -40,9 +40,9 @@ async function audition() {
   if (!engine?.audition) return
   try {
     await engine.audition(print(unref(props.store.program), manifest.value, 'display'), 1)
-    status.value = `Playing ${currentLabel.value} for one bar.`
+    status.value = 'Playing the project for one bar.'
   } catch (err) {
-    status.value = `Could not play ${currentLabel.value}: ${err?.message ?? err}`
+    status.value = `Could not play the project: ${err?.message ?? err}`
   }
 }
 </script>
@@ -50,7 +50,6 @@ async function audition() {
 <template>
   <div class="ns-prop ns-prop-kit" :data-prop="prop.name">
     <p class="ns-prop__title">
-      <span class="ns-prop__label">{{ label }}</span>
       <span class="ns-prop__value" data-testid="value">{{ currentLabel }}</span>
       <template v-if="prop.method">
         <span aria-hidden="true"> · </span><code class="ns-prop__code">{{ prop.method }}</code>

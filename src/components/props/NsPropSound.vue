@@ -1,7 +1,7 @@
 <script setup>
 // The sound editor (PLAN 3.9): an endless encoder that steps through the property's options, one detent each, with the
 // chosen name printed on the cap. The stored Value is { t: 'name', v }. Audition plays the project for one bar.
-import { computed, ref, unref } from 'vue'
+import { computed, onBeforeUnmount, ref, unref } from 'vue'
 import { CpButton, CpEncoder, CpLink } from '@coviyarce/covi-pi-1-design'
 import manifestDefault from '../../core/manifest/index.js'
 import { print } from '../../core/print/index.js'
@@ -12,7 +12,7 @@ const props = defineProps({
   nodeId: { type: String, required: true },
   /** The stored Value ({ t: 'name', v }) or undefined when the property is at its default. */
   value: { type: Object, default: undefined },
-  /** A store-like object: dispatch, program (a ref), engine (audition), and optionally manifest. */
+  /** A store-like object: dispatch, beginDrag, endDrag, program (a ref), engine (audition), and optionally manifest. */
   store: { type: Object, required: true },
   /** Full URL of this property's documentation. */
   docsHref: { type: String, default: '' },
@@ -38,10 +38,32 @@ const currentLabel = computed(() => options.value[index.value]?.label ?? current
 
 const status = ref('')
 
+// One encoder drag is one undo step: begin on press, end on release (also when the release lands outside the encoder).
+let dragging = false
+function endDrag() {
+  if (!dragging) return
+  dragging = false
+  window.removeEventListener('pointerup', endDrag)
+  window.removeEventListener('pointercancel', endDrag)
+  props.store.endDrag()
+}
+function beginDrag(event) {
+  if (dragging || (event.button ?? 0) > 0) return
+  dragging = true
+  props.store.beginDrag()
+  window.addEventListener('pointerup', endDrag)
+  window.addEventListener('pointercancel', endDrag)
+}
+onBeforeUnmount(endDrag)
+
 function onTurn(i) {
   const next = options.value[wrap(i)]
   if (!next || String(next.value) === currentName.value) return
-  props.store.dispatch('setProp', { nodeId: props.nodeId, prop: props.prop.name, value: { t: 'name', v: String(next.value) } })
+  props.store.dispatch(
+    'setProp',
+    { nodeId: props.nodeId, prop: props.prop.name, value: { t: 'name', v: String(next.value) } },
+    { coalesce: dragging }
+  )
 }
 
 async function audition() {
@@ -49,9 +71,9 @@ async function audition() {
   if (!engine?.audition) return
   try {
     await engine.audition(print(unref(props.store.program), manifest.value, 'display'), 1)
-    status.value = `Playing ${currentLabel.value} for one bar.`
+    status.value = 'Playing the project for one bar.'
   } catch (err) {
-    status.value = `Could not play ${currentLabel.value}: ${err?.message ?? err}`
+    status.value = `Could not play the project: ${err?.message ?? err}`
   }
 }
 </script>
@@ -68,7 +90,7 @@ async function audition() {
         <span aria-hidden="true"> · </span><CpLink :href="docsHref" external>Docs<span class="ns-sr-only"> for {{ label }}</span></CpLink>
       </template>
     </p>
-    <div class="ns-prop__controls">
+    <div class="ns-prop__controls" @pointerdown.capture="beginDrag">
       <CpEncoder
         :model-value="index"
         :label="label"

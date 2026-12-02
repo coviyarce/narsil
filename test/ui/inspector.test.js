@@ -201,11 +201,10 @@ describe('NsInspector', () => {
   })
 
   it('falls back to a read-only view for a type with no editor yet', () => {
-    setup('drum', { kit: { t: 'name', v: 'RolandTR909' } })
+    setup('layer')
     const ro = wrapper.findAll('.ns-prop-readonly')
     expect(ro.length).toBeGreaterThan(0)
-    expect(wrapper.find('[data-prop="rhythm"]').classes()).toContain('ns-prop-readonly')
-    expect(wrapper.find('[data-prop="kit"]').classes()).not.toContain('ns-prop-readonly')
+    expect(wrapper.find('[data-prop="children"]').classes()).toContain('ns-prop-readonly')
   })
 })
 

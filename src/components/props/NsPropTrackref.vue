@@ -49,7 +49,6 @@ function write(id) {
 <template>
   <div class="ns-prop ns-prop-trackref" :data-prop="prop.name">
     <p class="ns-prop__title">
-      <span class="ns-prop__label">{{ label }}</span>
       <span class="ns-prop__value" data-testid="value">{{ currentLabel }}</span>
       <template v-if="prop.method">
         <span aria-hidden="true"> · </span><code class="ns-prop__code">{{ prop.method }}</code>

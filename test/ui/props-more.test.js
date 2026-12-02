@@ -74,24 +74,42 @@ describe('NsPropEnum', () => {
     const dispatch = spyOnDispatch(store)
     mountEditor(NsPropEnum, propOf('drive', 'type'), node, store)
     expect(wrapper.find('[role="slider"]').exists()).toBe(false)
-    expect(wrapper.find('.ns-prop__title').text()).toContain('Type')
+    expect(wrapper.find('label').text()).toBe('Type')
+    expect(wrapper.find('.ns-prop__label').exists()).toBe(false)
     expect(wrapper.find('.ns-prop__title').text()).toContain('distorttype')
     expect(wrapper.find('.ns-prop__title').text()).toContain('Docs')
     await wrapper.find('select').setValue('asym')
-    expect(dispatch).toHaveBeenCalledWith('setProp', { nodeId: node.id, prop: 'type', value: { t: 'name', v: 'asym' } })
+    expect(dispatch).toHaveBeenCalledWith('setProp', { nodeId: node.id, prop: 'type', value: { t: 'name', v: 'asym' } }, { coalesce: false })
     expect(anyNode(store, 'drive').props.type).toEqual({ t: 'name', v: 'asym' })
   })
 
   it('renders a detented knob for 8 options or fewer and dispatches the chosen name', async () => {
     const options = ['a', 'b', 'c', 'd'].map((v) => ({ value: v, label: v.toUpperCase() }))
     const prop = { name: 'shape', label: 'Shape', method: 'shape', type: 'enum', default: 'a', options }
-    const store = { dispatch: vi.fn() }
+    const store = { dispatch: vi.fn(), beginDrag: vi.fn(), endDrag: vi.fn() }
     mountEditor(NsPropEnum, prop, { id: 'n8', props: {} }, store)
     expect(wrapper.find('select').exists()).toBe(false)
     const knob = wrapper.find('[role="slider"]')
     expect(knob.attributes('aria-valuetext')).toBe('A')
     await knob.trigger('keydown', { key: 'End' })
-    expect(store.dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: 'n8', prop: 'shape', value: { t: 'name', v: 'd' } })
+    expect(store.dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: 'n8', prop: 'shape', value: { t: 'name', v: 'd' } }, { coalesce: false })
+    expect(store.beginDrag).not.toHaveBeenCalled()
+  })
+
+  it('a knob drag begins once, coalesces its changes and ends once on release', async () => {
+    const options = ['a', 'b', 'c', 'd'].map((v) => ({ value: v, label: v.toUpperCase() }))
+    const prop = { name: 'shape', label: 'Shape', method: 'shape', type: 'enum', default: 'a', options }
+    const store = { dispatch: vi.fn(), beginDrag: vi.fn(), endDrag: vi.fn() }
+    mountEditor(NsPropEnum, prop, { id: 'n8', props: {} }, store)
+    await wrapper.find('.ns-prop__controls').trigger('pointerdown', { button: 0 })
+    expect(store.beginDrag).toHaveBeenCalledTimes(1)
+    await wrapper.find('[role="slider"]').trigger('keydown', { key: 'ArrowUp' })
+    expect(store.dispatch.mock.calls.at(-1)[2]).toEqual({ coalesce: true })
+    expect(store.endDrag).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new Event('pointerup'))
+    expect(store.endDrag).toHaveBeenCalledTimes(1)
+    expect(store.beginDrag).toHaveBeenCalledTimes(1)
   })
 
   it('renders a select above 8 options and dispatches the chosen name', async () => {
@@ -103,7 +121,7 @@ describe('NsPropEnum', () => {
     expect(select.exists()).toBe(true)
     expect(wrapper.find('[role="slider"]').exists()).toBe(false)
     await select.setValue('o4')
-    expect(store.dispatch).toHaveBeenCalledWith('setProp', { nodeId: 'n9', prop: 'mode', value: { t: 'name', v: 'o4' } })
+    expect(store.dispatch).toHaveBeenCalledWith('setProp', { nodeId: 'n9', prop: 'mode', value: { t: 'name', v: 'o4' } }, { coalesce: false })
   })
 })
 
@@ -123,8 +141,33 @@ describe('NsPropScale', () => {
     await wrapper.setProps({ value: anyNode(store, 'notes').props.key })
     expect(wrapper.find('.ns-prop__value').text()).toBe('D# minor')
     await mode.setValue('harmonic minor')
-    expect(dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: node.id, prop: 'key', value: { t: 'name', v: 'd#:harmonic minor' } })
-    expect(anyNode(store, 'notes').props.key).toEqual({ t: 'name', v: 'd#:harmonic minor' })
+    expect(dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: node.id, prop: 'key', value: { t: 'name', v: 'd#:harmonic:minor' } })
+    expect(anyNode(store, 'notes').props.key).toEqual({ t: 'name', v: 'd#:harmonic:minor' })
+  })
+
+  it('reads a colon-spelled two-word mode back into its spaced name', () => {
+    const store = { dispatch: vi.fn() }
+    mountEditor(NsPropScale, propOf('notes', 'key'), { id: 'n1', props: { key: { t: 'name', v: 'g:minor:pentatonic' } } }, store)
+    expect(wrapper.find('.ns-prop__value').text()).toBe('G minor pentatonic')
+    expect(wrapper.findAll('select')[0].element.value).toBe('G')
+    expect(wrapper.findAll('select')[1].element.value).toBe('minor pentatonic')
+  })
+
+  it('a stored root outside the list stays selectable and is not lost', () => {
+    const store = { dispatch: vi.fn() }
+    mountEditor(NsPropScale, propOf('notes', 'key'), { id: 'n1', props: { key: { t: 'name', v: 'bb:dorian' } } }, store)
+    expect(wrapper.find('.ns-prop__value').text()).toBe('BB dorian')
+    const rootOptions = wrapper.findAll('select')[0].findAll('option').map((o) => o.element.value)
+    expect(rootOptions).toContain('bb')
+    expect(wrapper.findAll('select')[0].element.value).toBe('bb')
+  })
+
+  it('a stored mode outside the list stays selectable and is not lost', () => {
+    const store = { dispatch: vi.fn() }
+    mountEditor(NsPropScale, propOf('notes', 'key'), { id: 'n1', props: { key: { t: 'name', v: 'g:aeolian' } } }, store)
+    const modeOptions = wrapper.findAll('select')[1].findAll('option').map((o) => o.element.value)
+    expect(modeOptions).toContain('aeolian')
+    expect(wrapper.findAll('select')[1].element.value).toBe('aeolian')
   })
 
   it('offers every mode in the list', () => {
@@ -191,26 +234,44 @@ describe('NsPropSound', () => {
     expect(encoder.attributes('aria-valuetext')).toBe('sawtooth')
     await encoder.trigger('keydown', { key: 'ArrowUp' })
     await settle()
-    expect(dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: synth.id, prop: 'wave', value: { t: 'name', v: 'square' } })
+    expect(dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: synth.id, prop: 'wave', value: { t: 'name', v: 'square' } }, { coalesce: false })
     expect(anyNode(store, 'synth').props.wave).toEqual({ t: 'name', v: 'square' })
   })
 
-  it('wraps past the last sound and past the first', async () => {
-    const store = { dispatch: vi.fn() }
+  it('both keyboard directions step one sound and wrap past either end', async () => {
+    const store = { dispatch: vi.fn(), beginDrag: vi.fn(), endDrag: vi.fn() }
     mountEditor(NsPropSound, propOf('synth', 'wave'), { id: 'n2', props: {} }, store)
-    await wrapper.find('[role="spinbutton"]').trigger('keydown', { key: 'ArrowDown' })
-    expect(store.dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: 'n2', prop: 'wave', value: { t: 'name', v: 'supersaw' } })
+    const encoder = wrapper.find('[role="spinbutton"]')
+    await encoder.trigger('keydown', { key: 'ArrowUp' })
+    expect(store.dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: 'n2', prop: 'wave', value: { t: 'name', v: 'square' } }, { coalesce: false })
+    await encoder.trigger('keydown', { key: 'ArrowDown' })
+    expect(store.dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: 'n2', prop: 'wave', value: { t: 'name', v: 'supersaw' } }, { coalesce: false })
   })
 
-  it('Audition plays the project for one bar through the engine', async () => {
+  it('a turn during a drag begins once, coalesces and ends once on release', async () => {
+    const store = { dispatch: vi.fn(), beginDrag: vi.fn(), endDrag: vi.fn() }
+    mountEditor(NsPropSound, propOf('synth', 'wave'), { id: 'n3', props: {} }, store)
+    await wrapper.find('.ns-prop__controls').trigger('pointerdown', { button: 0 })
+    expect(store.beginDrag).toHaveBeenCalledTimes(1)
+    await wrapper.find('[role="spinbutton"]').trigger('keydown', { key: 'ArrowUp' })
+    expect(store.dispatch.mock.calls.at(-1)[2]).toEqual({ coalesce: true })
+    expect(store.endDrag).not.toHaveBeenCalled()
+    window.dispatchEvent(new Event('pointerup'))
+    window.dispatchEvent(new Event('pointerup'))
+    expect(store.endDrag).toHaveBeenCalledTimes(1)
+  })
+
+  it('Audition plays the project for one bar and leaves the project unchanged', async () => {
     const { store, engine } = realStore()
+    const before = store.program.value
     mountEditor(NsPropSound, propOf('synth', 'wave'), anyNode(store, 'synth'), store)
     await wrapper.findAll('button').find((b) => b.text() === 'Audition').trigger('click')
     await settle()
     expect(engine.calls.audition).toHaveLength(1)
     expect(engine.calls.audition[0].bars).toBe(1)
     expect(engine.calls.audition[0].code).toContain("'sawtooth'")
-    expect(wrapper.find('[role="status"]').text()).toContain('one bar')
+    expect(store.program.value).toBe(before)
+    expect(wrapper.find('[role="status"]').text()).toBe('Playing the project for one bar.')
   })
 })
 
@@ -230,13 +291,16 @@ describe('NsPropKit', () => {
     expect(dispatch).toHaveBeenLastCalledWith('setProp', { nodeId: drum.id, prop: 'kit', value: { t: 'name', v: '' } })
   })
 
-  it('Audition plays the project for one bar', async () => {
+  it('Audition plays the project for one bar and leaves the project unchanged', async () => {
     const { store, engine } = realStore()
+    const before = store.program.value
     mountEditor(NsPropKit, propOf('drum', 'kit'), nodeOf(store, 'drum', 0), store)
     await wrapper.findAll('button').find((b) => b.text() === 'Audition').trigger('click')
     await settle()
     expect(engine.calls.audition).toHaveLength(1)
     expect(engine.calls.audition[0].bars).toBe(1)
+    expect(store.program.value).toBe(before)
+    expect(wrapper.find('[role="status"]').text()).toBe('Playing the project for one bar.')
   })
 })
 
@@ -257,14 +321,38 @@ describe('NsPropRaw', () => {
     expect(wrapper.find('textarea').exists()).toBe(false)
   })
 
-  it('Cancel drops the draft and dispatches nothing', async () => {
+  it('moves focus into the textarea on Edit and back to the Edit button on Save', async () => {
+    const store = { dispatch: vi.fn() }
+    mountEditor(NsPropRaw, { name: 'code', label: 'Code', type: 'raw' }, { id: 'n7', props: { code: { t: 'raw', src: 'x' } } }, store)
+    await wrapper.findAll('button').find((b) => b.text() === 'Edit').trigger('click')
+    await settle()
+    expect(document.activeElement).toBe(wrapper.find('textarea').element)
+    await wrapper.findAll('button').find((b) => b.text() === 'Save').trigger('click')
+    await settle()
+    expect(document.activeElement).toBe(wrapper.findAll('button').find((b) => b.text() === 'Edit').element)
+  })
+
+  it('Cancel drops the draft, dispatches nothing and returns focus to Edit', async () => {
     const store = { dispatch: vi.fn() }
     mountEditor(NsPropRaw, { name: 'code', label: 'Code', type: 'raw' }, { id: 'n6', props: {} }, store)
     await wrapper.findAll('button').find((b) => b.text() === 'Edit').trigger('click')
     await wrapper.find('textarea').setValue('nope')
     await wrapper.findAll('button').find((b) => b.text() === 'Cancel').trigger('click')
+    await settle()
     expect(store.dispatch).not.toHaveBeenCalled()
     expect(wrapper.find('textarea').exists()).toBe(false)
+    expect(document.activeElement).toBe(wrapper.findAll('button').find((b) => b.text() === 'Edit').element)
+  })
+
+  it('Save with an empty draft clears the code (allowed)', async () => {
+    const store = { dispatch: vi.fn() }
+    mountEditor(NsPropRaw, { name: 'code', label: 'Code', type: 'raw' }, { id: 'n9', props: { code: { t: 'raw', src: 'x' } } }, store)
+    await wrapper.findAll('button').find((b) => b.text() === 'Edit').trigger('click')
+    await wrapper.find('textarea').setValue('')
+    const save = wrapper.findAll('button').find((b) => b.text() === 'Save')
+    expect(save.attributes('disabled')).toBeUndefined()
+    await save.trigger('click')
+    expect(store.dispatch).toHaveBeenCalledWith('setProp', { nodeId: 'n9', prop: 'code', value: { t: 'raw', src: '' } })
   })
 })
 

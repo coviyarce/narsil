@@ -1,7 +1,7 @@
 <script setup>
 // The enum editor (PLAN 3.9): a detented knob when the property has 8 options or fewer, a select when it has more.
 // The stored Value is { t: 'name', v } holding the option's value as a string; the printer quotes it.
-import { computed } from 'vue'
+import { computed, onBeforeUnmount } from 'vue'
 import { CpKnob, CpLink, CpSelect } from '@coviyarce/covi-pi-1-design'
 
 const props = defineProps({
@@ -10,7 +10,7 @@ const props = defineProps({
   nodeId: { type: String, required: true },
   /** The stored Value ({ t: 'name', v }) or undefined when the property is at its default. */
   value: { type: Object, default: undefined },
-  /** A store-like object: dispatch. */
+  /** A store-like object: dispatch, beginDrag, endDrag. */
   store: { type: Object, required: true },
   /** Full URL of this property's documentation. */
   docsHref: { type: String, default: '' },
@@ -31,17 +31,39 @@ const current = computed(() => {
 const currentLabel = computed(() => options.value.find((o) => String(o.value) === current.value)?.label ?? current.value)
 const label = computed(() => props.prop.label)
 
+// One knob drag is one undo step: begin on press, end on release (also when the release lands outside the knob).
+let dragging = false
+function endDrag() {
+  if (!dragging) return
+  dragging = false
+  window.removeEventListener('pointerup', endDrag)
+  window.removeEventListener('pointercancel', endDrag)
+  props.store.endDrag()
+}
+function beginDrag(event) {
+  if (dragging || (event.button ?? 0) > 0) return
+  dragging = true
+  props.store.beginDrag()
+  window.addEventListener('pointerup', endDrag)
+  window.addEventListener('pointercancel', endDrag)
+}
+onBeforeUnmount(endDrag)
+
 function write(v) {
   const next = String(v)
   if (next === current.value) return
-  props.store.dispatch('setProp', { nodeId: props.nodeId, prop: props.prop.name, value: { t: 'name', v: next } })
+  props.store.dispatch(
+    'setProp',
+    { nodeId: props.nodeId, prop: props.prop.name, value: { t: 'name', v: next } },
+    { coalesce: dragging }
+  )
 }
 </script>
 
 <template>
   <div class="ns-prop ns-prop-enum" :data-prop="prop.name">
     <p class="ns-prop__title">
-      <span class="ns-prop__label">{{ label }}</span>
+      <span v-if="useKnob" class="ns-prop__label">{{ label }}</span>
       <span class="ns-prop__value" data-testid="value">{{ currentLabel }}</span>
       <template v-if="prop.method">
         <span aria-hidden="true"> · </span><code class="ns-prop__code">{{ prop.method }}</code>
@@ -50,7 +72,7 @@ function write(v) {
         <span aria-hidden="true"> · </span><CpLink :href="docsHref" external>Docs<span class="ns-sr-only"> for {{ label }}</span></CpLink>
       </template>
     </p>
-    <div v-if="useKnob" class="ns-prop__controls">
+    <div v-if="useKnob" class="ns-prop__controls" @pointerdown.capture="beginDrag">
       <CpKnob
         :model-value="current"
         :options="options"
