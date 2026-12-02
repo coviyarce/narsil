@@ -1,18 +1,22 @@
 // The store (PLAN 3.3, 3.5, 3.7, 4.5): the program tree, selection, history, autosave, pins and the rule for what
 // each change does to the engine. Components bind to `store.program` (a shallowRef, replaced on every change) and
 // `store.state` (reactive). The engine, the manifest and the printer are injected, so tests run on the mock engine
-// and a stub printer.
+// and a stub printer. The composition root binds the printer: `print: (p, mode) => printA6(p, manifest, mode)`.
 //
-// The speed rule (3.7) is derived by comparing the program before and after a change, not by command name, so undo,
-// redo and every command follow the same rule:
-//   - only live numbers differ     -> engine.setLive(nodeId, prop, v), no evaluation
+// The speed rule (3.7) is derived by comparing the program the engine reflects (`applied`) with the current one,
+// so commands, undo, redo and bar-deferred changes all follow the same rule:
+//   - only live numbers differ     -> engine.setLive(nodeId, prop, v) with the CURRENT value, no evaluation
 //   - only the tempo differs       -> engine.setTempo(bpm)
 //   - only the voice differs       -> engine.setVoice / setVoiceMode (not code)
 //   - anything that prints differs -> print, then engine.evaluate(printed, playing). It never starts playback.
-//   - only meta differs (pins, names) -> nothing.
-// A change that only flips mute/solo is deferred to engine.atNextCycle when `nextBar` is on or the caller asks.
+//   - only meta differs (pins)     -> nothing.
+// A mute/solo-only change (or any change with { atNextBar: true }) is deferred to engine.atNextCycle while the
+// engine is playing and `nextBar` is on. While a bar is pending, every later change joins it instead of running now.
+//
+// Live number held as the head literal of a chain (`{ type: 'literal', value: { t: 'live' } }`) is not supported in
+// 0.1: the summary ignores literals, so such a change counts as a printed change and re-evaluates.
 
-import { reactive, shallowRef } from 'vue'
+import { computed, reactive, shallowRef } from 'vue'
 import * as commands from '../../core/tree/index.js'
 import { createHistory, createProgram, findNode, tracksOf, validateProgram } from '../../core/tree/index.js'
 import { freezeInDev } from '../../core/tree/immutable.js'
@@ -24,36 +28,44 @@ export const STORAGE_KEY = 'narsil.project.v1'
 const SAVE_DELAY = 500
 const NOTHING = 'Nothing changed.'
 
-/** A shallow description of every live number, the tempo, the voice and the printable skeleton of a program. */
+const sortKeys = (/** @type {any} */ v) =>
+  v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) : v
+
+/** @type {WeakMap<object, any>} */
+const summaries = new WeakMap()
+
+/** The live numbers, the tempo, the voice and the printable skeleton of a program. Cached per program object. */
 function summarize(/** @type {Program} */ program) {
+  const cached = summaries.get(program)
+  if (cached) return cached
   /** @type {Map<string, number>} */
   const live = new Map()
   let tempo
-  const visit = (/** @type {any} */ x, /** @type {any} */ owner) => {
+  const visit = (/** @type {any} */ x) => {
     if (!x || typeof x !== 'object') return
-    if (Array.isArray(x)) return x.forEach((y) => visit(y, owner))
+    if (Array.isArray(x)) return x.forEach(visit)
     if (x.type === 'tempo') tempo = x.bpm
     if (x.props && typeof x.props === 'object') {
       for (const [k, v] of Object.entries(x.props)) if (v && v.t === 'live') live.set(`${x.id}\u0000${k}`, v.v)
-      owner = x
     }
-    if (x.type === 'literal' && x.value?.t === 'live') live.set(`${x.id}\u0000value`, x.value.v)
-    for (const [k, v] of Object.entries(x)) if (k !== 'meta' && k !== 'voice') visit(v, owner)
+    for (const v of Object.values(x)) visit(v)
   }
-  visit(program, null)
+  visit(program.children)
 
-  // The skeleton: what the printer sees. Live `v` and the tempo are erased; so are the voice and meta.
+  // The skeleton: what the printer sees, keys sorted. Live `v` and the tempo are erased; so are the voice and meta.
   const skeleton = (/** @type {boolean} */ withState) =>
     JSON.stringify(program.children, (k, v) => {
-      if (v && typeof v === 'object' && v.t === 'live') return { ...v, v: 0 }
+      if (v && typeof v === 'object' && v.t === 'live') return sortKeys({ ...v, v: 0 })
       if (v && typeof v === 'object' && v.type === 'tempo') return { type: 'tempo', id: v.id }
       if (k === 'state' && !withState) return undefined
-      return v
+      return sortKeys(v)
     })
-  return { live, tempo, voice: program.voice, skeleton: skeleton(true), skeletonNoState: skeleton(false) }
+  const out = { live, tempo, voice: program.voice, skeleton: skeleton(true), skeletonNoState: skeleton(false) }
+  summaries.set(program, out)
+  return out
 }
 
-/** What has to happen to the engine to go from one program to another. */
+/** What has to happen to the engine to go from one program to another (the tempo and voice are included). */
 export function diffEffects(/** @type {Program} */ prev, /** @type {Program} */ next) {
   if (prev === next) return { live: [], tempo: undefined, voice: [], evaluate: false, stateOnly: false }
   const a = summarize(prev)
@@ -61,11 +73,12 @@ export function diffEffects(/** @type {Program} */ prev, /** @type {Program} */ 
   /** @type {{ nodeId: string, prop: string, value: number }[]} */
   const live = []
   for (const [key, value] of b.live) {
-    if (a.live.get(key) !== value && a.live.has(key)) {
+    if (a.live.has(key) && a.live.get(key) !== value) {
       const [nodeId, prop] = key.split('\u0000')
       live.push({ nodeId, prop, value })
     }
   }
+  /** @type {any[]} */
   const voice = []
   if (a.voice !== b.voice) {
     if (a.voice.mode !== b.voice.mode) voice.push({ mode: b.voice.mode })
@@ -84,6 +97,28 @@ export function diffEffects(/** @type {Program} */ prev, /** @type {Program} */ 
 }
 
 const sameRef = (a, b) => a.nodeId === b.nodeId && a.prop === b.prop
+const isObj = (x) => !!x && typeof x === 'object' && !Array.isArray(x)
+
+/**
+ * Check a saved project and tidy it: the meta shape must be right, and pins and tags that point at nodes that do
+ * not exist are dropped. Returns the program, or a problem string.
+ * @returns {Program | string}
+ */
+function checkSaved(/** @type {any} */ parsed, /** @type {any} */ manifest) {
+  const problems = validateProgram(parsed, manifest)
+  if (problems.length) return problems[0].message
+  const m = parsed.meta
+  if (!isObj(m)) return 'meta is missing'
+  if (typeof m.name !== 'string') return 'meta.name must be a string'
+  if (typeof m.nextId !== 'number') return 'meta.nextId must be a number'
+  if (!Array.isArray(m.pinned)) return 'meta.pinned must be an array'
+  for (const k of ['tags', 'displayNames', 'colors']) if (!isObj(m[k])) return `meta.${k} must be an object`
+  if (!Array.isArray(parsed.children) || !isObj(parsed.voice)) return 'children or voice is missing'
+  const exists = (/** @type {string} */ id) => !!findNode(parsed, id, manifest)
+  const pinned = m.pinned.filter((p) => isObj(p) && typeof p.nodeId === 'string' && typeof p.prop === 'string' && exists(p.nodeId))
+  const tags = Object.fromEntries(Object.entries(m.tags).filter(([id, v]) => Array.isArray(v) && exists(id)))
+  return { ...parsed, meta: { ...m, pinned, tags } }
+}
 
 /**
  * @param {{
@@ -94,10 +129,12 @@ const sameRef = (a, b) => a.nodeId === b.nodeId && a.prop === b.prop
  *   template?: () => Program,
  *   storageKey?: string,
  *   autoload?: boolean,
- *   riserPiece?: string
+ *   makeRiser?: (program: Program) => Program | { program: Program } | { refused: string }
  * }} options
+ *   makeRiser builds the riser track (the snippet builder) for a project that has none; without it the toggle is
+ *   disabled for such a project (`canRiser` is false).
  */
-export function createStore({ engine, manifest, print, storage, template = createProgram, storageKey = STORAGE_KEY, autoload = true, riserPiece = 'noise' }) {
+export function createStore({ engine, manifest, print, storage, template = createProgram, storageKey = STORAGE_KEY, autoload = true, makeRiser }) {
   if (storage === undefined) storage = typeof localStorage === 'undefined' ? null : localStorage
 
   const program = shallowRef(/** @type {Program} */ (freezeInDev(template())))
@@ -116,17 +153,32 @@ export function createStore({ engine, manifest, print, storage, template = creat
   /** Tracks muted by Kill kick or by hand since the last drop (ids). */
   const mutedSinceDrop = new Set()
   let saveTimer = null
-  let evalScheduled = false
+  let dirty = false
+  let disposed = false
+  /** What the engine reflects for code and live sliders (updated when we evaluate or write a slider). */
+  let applied = program.value
+  /** What the engine reflects for tempo and voice (these are never deferred). */
+  let appliedSide = program.value
+  let barPending = false
   /** @type {Promise<unknown>} resolves when every evaluation started so far has finished */
   let pending = Promise.resolve()
 
-  const isRiser = (/** @type {any} */ t) => t.label === 'riser' || (program.value.meta.tags[t.id] ?? []).includes('riser')
+  const isRiser = (/** @type {any} */ t, /** @type {Program} */ p = program.value) => t.label === 'riser' || (p.meta.tags[t.id] ?? []).includes('riser')
+  const hasRiser = (/** @type {Program} */ p) => tracksOf(p).some((t) => isRiser(t, p))
+  const canRiser = computed(() => hasRiser(program.value) || typeof makeRiser === 'function')
 
   // ------------------------------------------------------------------ engine effects
 
   function evaluateNow() {
-    const printed = print(program.value, 'display')
-    const p = Promise.resolve(engine.evaluate(printed, engine.playing)).then(
+    applied = program.value
+    let p
+    try {
+      const printed = print(program.value, 'display')
+      p = Promise.resolve(engine.evaluate(printed, engine.playing))
+    } catch (e) {
+      p = Promise.reject(e)
+    }
+    p = p.then(
       (res) => {
         state.errors = {}
         if (res && res.ok === false) state.errors[res.error?.nodeId ?? ''] = res.error?.message ?? 'The code did not run.'
@@ -140,25 +192,39 @@ export function createStore({ engine, manifest, print, storage, template = creat
     return p
   }
 
-  /** Perform the engine side of one change. Deferred changes run at the next cycle against the latest program. */
-  function applyEffects(effects, defer) {
-    const run = () => {
-      evalScheduled = false
-      if (effects.evaluate) evaluateNow()
-      else for (const l of effects.live) engine.setLive(l.nodeId, l.prop, l.value)
-    }
-    if (effects.tempo !== undefined) engine.setTempo(effects.tempo)
-    for (const v of effects.voice) {
+  /** Tempo and voice go straight to the engine; they are not code and are never held for the bar. */
+  function syncSide() {
+    const e = diffEffects(appliedSide, program.value)
+    appliedSide = program.value
+    if (e.tempo !== undefined) engine.setTempo(e.tempo)
+    for (const v of e.voice) {
       if (v.mode !== undefined) engine.setVoiceMode(v.mode)
       else engine.setVoice(v.prop, v.value)
     }
-    if (!effects.evaluate && !effects.live.length) return
-    if (!defer) return run()
-    if (effects.evaluate) {
-      if (evalScheduled) return // one evaluation at the bar prints whatever the program is by then
-      evalScheduled = true
-    }
-    engine.atNextCycle(run)
+  }
+
+  /** Bring the engine's code and sliders up to the current program. Runs now or at the bar. */
+  function flush() {
+    if (disposed) return
+    barPending = false
+    const e = diffEffects(applied, program.value)
+    if (e.evaluate) return evaluateNow()
+    applied = program.value
+    let missed = false
+    for (const l of e.live) if (engine.setLive(l.nodeId, l.prop, l.value) === false) missed = true
+    // A slider the engine does not know yet (an evaluation is in flight): evaluate once it settles.
+    if (missed) pending = pending.then(() => (disposed ? undefined : evaluateNow()))
+  }
+
+  function sync({ atNextBar = false } = {}) {
+    syncSide()
+    if (barPending) return // joins the bar that is already scheduled
+    const e = diffEffects(applied, program.value)
+    if (!e.evaluate && !e.live.length) return
+    const defer = engine.playing && (atNextBar || (state.nextBar && e.stateOnly))
+    if (!defer) return flush()
+    barPending = true
+    engine.atNextCycle(flush)
   }
 
   // ------------------------------------------------------------------ bookkeeping after a change
@@ -172,7 +238,7 @@ export function createStore({ engine, manifest, print, storage, template = creat
     const alive = new Set()
     for (const t of tracksOf(next)) {
       alive.add(t.id)
-      if (isRiser(t)) continue
+      if (isRiser(t, next)) continue
       const was = before.get(t.id)
       if (t.state === 'mute' && was !== undefined && was !== 'mute') mutedSinceDrop.add(t.id)
       else if (t.state !== 'mute') mutedSinceDrop.delete(t.id)
@@ -187,25 +253,29 @@ export function createStore({ engine, manifest, print, storage, template = creat
   }
 
   /**
-   * Run one history step made of one or more tree commands. A refusal changes nothing. A step that nothing changed
-   * is skipped inside a batch and refused when it is the only one.
-   * @param {(Program) => any} command
+   * Run one history step made of one or more tree commands. A refusal changes nothing. History only sees a command
+   * that fully succeeded: a command that throws is refused and leaves the program and the history as they were.
+   * @param {(p: Program) => any} command
    */
   function applyCommand(command, { coalesce = false, atNextBar = false } = {}) {
     const prev = program.value
-    const result = history.apply(command)
+    let result
+    try {
+      result = history.apply(command)
+    } catch (e) {
+      return { refused: String(/** @type {any} */ (e)?.message ?? e) }
+    }
     if (result.refused) return { refused: result.refused }
     if (result.noop) return { program: prev, noop: true }
     if (result.coalesceKey && !coalesce && !state.dragging) history.commit()
     const next = result.program
     afterChange(prev, next)
-    const effects = diffEffects(prev, next)
-    const defer = atNextBar || (state.nextBar && effects.stateOnly)
-    applyEffects(effects, defer)
+    const effects = diffEffects(applied, next)
+    sync({ atNextBar })
     return { program: next, effects, done: pending }
   }
 
-  /** @param {[string, any][]} steps tree commands by name, run one after the other as one undo step */
+  /** @param {any[]} steps tree commands as [name, args] or functions, run one after the other as one undo step */
   function batch(steps, opts = {}) {
     return applyCommand((p) => {
       let cur = p
@@ -262,8 +332,8 @@ export function createStore({ engine, manifest, print, storage, template = creat
     if (!next) return { refused: which === 'undo' ? 'Nothing to undo.' : 'Nothing to redo.' }
     state.dragging = false
     afterChange(prev, next)
-    const effects = diffEffects(prev, next)
-    applyEffects(effects, state.nextBar && effects.stateOnly)
+    const effects = diffEffects(applied, next)
+    sync()
     return { program: next, effects, done: pending }
   }
 
@@ -291,6 +361,7 @@ export function createStore({ engine, manifest, print, storage, template = creat
 
   async function play() {
     if (!engine.booted) await engine.boot()
+    barPending = false // the evaluation below carries everything held for the bar
     await evaluateNow() // the engine plays what was last evaluated; make that the current program
     await engine.play()
     state.playing = engine.playing
@@ -311,47 +382,77 @@ export function createStore({ engine, manifest, print, storage, template = creat
     if (!storage) return false
     try {
       storage.setItem(storageKey, JSON.stringify(program.value))
+      dirty = false
       return true
     } catch {
       return false // storage full or blocked: the project stays in memory
     }
   }
   function scheduleSave() {
-    if (!storage) return
+    dirty = true
+    if (!storage || disposed) return
     clearTimeout(saveTimer)
     saveTimer = setTimeout(save, SAVE_DELAY)
   }
 
-  /** Restore the saved project when it parses and validates; otherwise start from the template. */
+  /** Restore the saved project when it parses, validates and has a sound meta; otherwise start from the template. */
   function load() {
     let restored = null
     let problem = null
     try {
       const raw = storage?.getItem(storageKey)
       if (raw) {
-        const parsed = JSON.parse(raw)
-        const problems = validateProgram(parsed, manifest)
-        if (problems.length) problem = problems[0].message
-        else restored = parsed
+        const checked = checkSaved(JSON.parse(raw), manifest)
+        if (typeof checked === 'string') problem = checked
+        else restored = checked
       }
     } catch (e) {
-      problem = String(e?.message ?? e)
+      problem = String(/** @type {any} */ (e)?.message ?? e)
     }
     const next = freezeInDev(restored ?? template())
-    history = createHistory(next)
+    // Everything is ready: swap program and history together.
+    const fresh = createHistory(next)
+    history = fresh
     program.value = next
+    barPending = false
     state.selection.nodeId = null
     state.selection.prop = null
     state.errors = {}
     state.canUndo = state.canRedo = false
     mutedSinceDrop.clear()
+    dirty = false
+    // Make the engine match: tempo and voice always when something was restored or the engine is running.
+    if (restored || engine.booted) {
+      engine.setVoiceMode(next.voice.mode)
+      for (const [k, v] of Object.entries(next.voice.props ?? {})) if (/** @type {any} */ (v)?.t === 'num' || /** @type {any} */ (v)?.t === 'live') engine.setVoice(/** @type {any} */ (k), /** @type {any} */ (v).v)
+      if (engine.booted) {
+        const t = next.children.find((s) => s.type === 'tempo')
+        if (t) engine.setTempo(/** @type {any} */ (t).bpm)
+      }
+    }
+    appliedSide = next
+    applied = next
+    if (engine.booted) evaluateNow() // not play(): a stopped engine stays stopped
     return { restored: !!restored, problem }
   }
   if (autoload && storage) load()
 
+  const onHide = () => {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden' && dirty) save()
+  }
+  const onPageHide = () => {
+    if (dirty) save()
+  }
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onHide)
+  if (typeof window !== 'undefined') window.addEventListener('pagehide', onPageHide)
+
   function dispose() {
+    if (dirty) save()
     clearTimeout(saveTimer)
     saveTimer = null
+    disposed = true
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', onHide)
+    if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
   }
 
   // ------------------------------------------------------------------ Perform (4.5)
@@ -366,21 +467,21 @@ export function createStore({ engine, manifest, print, storage, template = creat
     return batch(kicks.map((t) => ['setTrackState', { trackId: t.id, state: 'mute' }]), { atNextBar: true })
   }
 
-  /** Build: bring the riser in (adding it when the project has none) or take it out, at the next bar. */
+  /** Build: bring the riser in or take it out, at the next bar. Needs a riser track, or `makeRiser` to add one. */
   function riser(on) {
     const want = on ? 'on' : 'mute'
-    const existing = tracksOf(program.value).find(isRiser)
+    const existing = tracksOf(program.value).find((t) => isRiser(t))
     if (existing) return batch([['setTrackState', { trackId: existing.id, state: want }]], { atNextBar: true })
     if (!on) return { refused: NOTHING }
-    if (!manifest.byId(riserPiece)) return { refused: 'This project has no riser track and the palette cannot make one.' }
+    if (typeof makeRiser !== 'function') return { refused: 'No riser in this project' }
     return batch(
       [
-        ['addPiece', { pieceId: riserPiece, displayName: 'Riser' }],
         (p) => {
-          const t = tracksOf(p).find((x) => x.label === 'riser')
-          if (!t) return { refused: 'The riser track could not be made.' }
-          const tags = { ...p.meta.tags, [t.id]: [...(p.meta.tags[t.id] ?? []), 'riser'] }
-          return { program: freezeInDev({ ...p, meta: { ...p.meta, tags } }), inverse: p }
+          const made = /** @type {any} */ (makeRiser(p))
+          if (made?.refused) return made
+          const next = made?.type === 'program' ? made : made?.program
+          if (!next) return { refused: 'No riser in this project' }
+          return { program: freezeInDev(next), inverse: p }
         }
       ],
       { atNextBar: true }
@@ -413,6 +514,7 @@ export function createStore({ engine, manifest, print, storage, template = creat
     state,
     manifest,
     engine,
+    canRiser,
     dispatch,
     batch,
     setProp,

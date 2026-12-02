@@ -5,7 +5,8 @@ import { addPiece, createProgram, findNode, tracksOf } from '../../src/core/tree
 import { fixtureManifest as M } from '../core/tree-fixture.js'
 
 // A stub printer: one line per track (prefix, label, live values), enough to see what changes the code.
-function print(program) {
+function print(program, mode) {
+  if (!program || program.type !== 'program' || mode !== 'display') throw new Error(`print called with (${program?.type}, ${mode})`)
   const lines = []
   const val = (v) => (v && v.t === 'live' ? `slider(${v.v})` : JSON.stringify(v))
   for (const t of tracksOf(program)) {
@@ -270,7 +271,7 @@ describe('autosave and load', () => {
   })
 
   it('falls back to the template on corrupted or invalid storage', () => {
-    const bad = ['{not json', 'null', JSON.stringify({ type: 'program', children: [] }), JSON.stringify({ ...template(), meta: { nextId: 1 } })]
+    const bad = ['{not json', 'null', JSON.stringify({ type: 'program', children: [] }), JSON.stringify({ ...template(), meta: { nextId: 1 } }), JSON.stringify({ ...template(), meta: { nextId: 99 } }), JSON.stringify({ ...template(), meta: { ...template().meta, pinned: 'x' } })]
     for (const raw of bad) {
       storage.setItem(STORAGE_KEY, raw)
       const s = make()
@@ -289,6 +290,8 @@ describe('autosave and load', () => {
 })
 
 describe('next bar', () => {
+  beforeEach(() => engine.play())
+
   it('mute with nextBar on updates the tree now and evaluates at the next cycle', () => {
     const queue = []
     engine.atNextCycle = (fn) => queue.push(fn)
@@ -317,6 +320,8 @@ describe('next bar', () => {
 })
 
 describe('Perform', () => {
+  beforeEach(() => engine.play())
+
   it('killKick mutes tracks tagged kick at the next bar, as one undo step', async () => {
     const r = store.killKick()
     expect(r.refused).toBeUndefined()
@@ -342,14 +347,22 @@ describe('Perform', () => {
     expect(engine.calls.evaluate.at(-1).code).toContain('_riser')
   })
 
-  it('riser(on) adds the track when the project has none, or says why not', () => {
+  it('riser(on) without a riser track needs makeRiser, and canRiser says so', () => {
     const empty = () => createProgram()
-    const s = make({ riserPiece: 'drum', template: empty, storage: null })
+    const none = make({ template: empty, storage: null })
+    expect(none.canRiser.value).toBe(false)
+    expect(none.riser(true).refused).toBe('No riser in this project')
+    expect(store.canRiser.value).toBe(true)
+
+    const makeRiser = (p) => {
+      const r = addPiece(p, M, { pieceId: 'drum', displayName: 'Riser' })
+      return { program: { ...r.program, meta: { ...r.program.meta, tags: { [tracksOf(r.program).at(-1).id]: ['riser'] } } } }
+    }
+    const s = make({ template: empty, storage: null, makeRiser })
+    expect(s.canRiser.value).toBe(true)
     expect(s.riser(true).refused).toBeUndefined()
-    const [t] = tracksOf(s.program.value)
-    expect(t.label).toBe('riser')
-    expect(s.program.value.meta.tags[t.id]).toEqual(['riser'])
-    expect(make({ storage: null, template: empty }).riser(true).refused).toMatch(/no riser/)
+    expect(tracksOf(s.program.value).map((t) => t.label)).toEqual(['riser'])
+    s.dispose()
   })
 
   it('drop unmutes what was muted since the last drop, resets the DJ filter and turns the riser off', async () => {
@@ -398,5 +411,103 @@ describe('Perform', () => {
     await vi.advanceTimersByTimeAsync(1)
     expect(stateOf(ID.kick)).toBe('on')
     expect(stateOf(ID.acid)).toBe('on')
+  })
+})
+
+describe('review fixes', () => {
+  it('load drops pins and tags that point at missing nodes', () => {
+    const t = structuredClone(template())
+    t.meta.pinned = [{ nodeId: ID.cutoff, prop: 'cutoff' }, { nodeId: 'n999', prop: 'x' }]
+    t.meta.tags.n999 = ['kick']
+    storage.setItem(STORAGE_KEY, JSON.stringify(t))
+    const s = make()
+    expect(s.program.value.meta.pinned).toEqual([{ nodeId: ID.cutoff, prop: 'cutoff' }])
+    expect(s.program.value.meta.tags.n999).toBeUndefined()
+    s.dispose()
+  })
+
+  it('a command that throws is refused and leaves program and history alone', () => {
+    const before = store.program.value
+    const r = store.dispatch(() => { throw new Error('boom') })
+    expect(r.refused).toBe('boom')
+    expect(store.program.value).toBe(before)
+    expect(store.state.canUndo).toBe(false)
+  })
+
+  it('while a bar is pending a structure change joins it, and live writes use the current value', async () => {
+    await engine.play()
+    store.setNextBar(true)
+    store.setTrackState(ID.kick, 'mute')
+    store.dispatch('addPiece', { pieceId: 'drum', displayName: 'Hats' })
+    expect(engine.calls.evaluate).toHaveLength(0)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.calls.evaluate).toHaveLength(1)
+    expect(engine.calls.evaluate[0].code).toContain('hats:')
+
+    store.setProp(ID.cutoff, 'cutoff', live(1000)) // not deferred: not a state change
+    store.setTrackState(ID.acid, 'mute') // starts a bar
+    store.setProp(ID.cutoff, 'cutoff', live(1100)) // joins the bar
+    expect(engine.calls.setLive.map((c) => c.value)).toEqual([1000])
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.calls.evaluate).toHaveLength(2)
+    expect(engine.calls.evaluate[1].code).toContain('slider(1100)')
+  })
+
+  it('never defers while stopped', () => {
+    store.setNextBar(true)
+    store.setTrackState(ID.kick, 'mute')
+    expect(engine.calls.evaluate).toHaveLength(1)
+    store.killKick()
+    store.drop()
+    expect(engine.calls.evaluate).toHaveLength(2)
+  })
+
+  it('re-evaluates after the pending evaluation when setLive returns false', async () => {
+    engine.setLive = () => false
+    store.setProp(ID.cutoff, 'cutoff', live(1200))
+    await store.settled()
+    await vi.advanceTimersByTimeAsync(1)
+    await store.settled()
+    expect(engine.calls.evaluate).toHaveLength(1)
+    expect(engine.calls.evaluate[0].code).toContain('slider(1200)')
+  })
+
+  it('dispose saves a pending change and cancels deferred runs; hiding the page saves', async () => {
+    await engine.play()
+    store.setTrackState(ID.kick, 'mute', { atNextBar: true })
+    store.dispose()
+    expect(storage.data.has(STORAGE_KEY)).toBe(true)
+    await vi.advanceTimersByTimeAsync(1)
+    expect(engine.calls.evaluate).toHaveLength(0)
+
+    const s = make()
+    s.setTrackState(ID.acid, 'mute')
+    storage.data.delete(STORAGE_KEY)
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true })
+    document.dispatchEvent(new Event('visibilitychange'))
+    Object.defineProperty(document, 'visibilityState', { value: 'visible', configurable: true })
+    expect(storage.data.has(STORAGE_KEY)).toBe(true)
+    s.dispose()
+  })
+
+  it('load pushes the voice and, when booted, the tempo to the engine', async () => {
+    const t = structuredClone(template())
+    t.voice = { ...t.voice, mode: 'wet', props: { level: { t: 'num', v: 0.6 } } }
+    storage.setItem(STORAGE_KEY, JSON.stringify(t))
+    await engine.boot()
+    const s = make()
+    expect(engine.calls.setVoiceMode).toEqual([{ mode: 'wet' }])
+    expect(engine.calls.setVoice).toEqual([{ prop: 'level', value: 0.6 }])
+    expect(engine.calls.setTempo).toHaveLength(1)
+    s.dispose()
+  })
+
+  it('key order alone does not cause an evaluation', () => {
+    const p = store.program.value
+    const reordered = structuredClone(p)
+    reordered.children = reordered.children.map((c) => Object.fromEntries(Object.entries(c).reverse()))
+    const r = store.dispatch(() => ({ program: reordered, inverse: p }))
+    expect(r.refused).toBeUndefined()
+    expect(engine.calls.evaluate).toHaveLength(0)
   })
 })
