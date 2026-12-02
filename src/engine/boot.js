@@ -35,7 +35,9 @@ export async function boot({ sampleMaps = [], hooks = {} } = {}) {
   const audioContext = getAudioContext()
   await initAudio()
   if (audioContext.state !== 'running') await audioContext.resume()
-  await Promise.all(sampleMaps.map((url) => samples(url)))
+  // A missing mirror must not stop the synths: load what is there, report the rest.
+  const loaded = await Promise.allSettled(sampleMaps.map((url) => samples(url)))
+  loaded.forEach((r, i) => { if (r.status === 'rejected') console.warn(`[narsil] sample map ${sampleMaps[i]} not loaded`, r.reason) })
   const repl = webaudioRepl({ transpiler, audioContext, ...hooks })
   return {
     repl,

@@ -48,9 +48,9 @@ export function makeProgram() {
           {
             id: 'kick.drum',
             type: 'Drum',
-            props: [pattern('s', 'sine*4', { head: true }), word('note', 'g1'), num('decay', 0.22), num('sustain', 0)]
+            props: [pattern('s', 'bd*4', { head: true })]
           },
-          { id: 'kick.mixer', type: 'Mixer', props: [num('gain', 1.2), num('orbit', 2)] }
+          { id: 'kick.mixer', type: 'Mixer', props: [num('gain', 1.1), num('orbit', 2)] }
         ]
       },
       {
@@ -61,10 +61,10 @@ export function makeProgram() {
           {
             id: 'hats.drum',
             type: 'Drum',
-            props: [pattern('s', 'white*8', { head: true }), num('hpf', 8000), num('decay', 0.04), num('sustain', 0)]
+            props: [pattern('s', '~ hh ~ hh ~ hh ~ hh', { head: true })]
           },
           echoModule('hats.echo', 0.25, 0.5),
-          { id: 'hats.mixer', type: 'Mixer', props: [num('gain', 0.35), num('orbit', 3)] }
+          { id: 'hats.mixer', type: 'Mixer', props: [num('gain', 0.6), num('orbit', 3)] }
         ]
       }
     ]

@@ -67,6 +67,8 @@ function ensureEngine() {
     const ctx = getAudioContext()
     haps = createHapTracker(ctx)
     engine = await boot({
+      // Local mirror on storage host (dist/samples is a symlink to it, see npm run publish). Fails soft if absent.
+      sampleMaps: ['/samples/uzu-drumkit/strudel.json'],
       hooks: {
         afterEval,
         onEvalError: (e) => { errors.value.push(String(e?.message || e)); status.value = 'ERROR' },

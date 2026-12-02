@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "publish": "npm run build && ./scripts/publish.sh narsil dist",
+    "publish": "npm run build && ln -sfn /site/samples dist/samples && ./scripts/publish.sh narsil dist",
     "test": "vitest run",
     "typecheck": "tsc -p jsconfig.json"
   },
