@@ -60,7 +60,7 @@ for (const group of ['names', 'examples', 'builds', 'docs']) {
   for (const r of rows) {
     const extra =
       group === 'examples' ? `${r.haps} haps${r.samples === 'not loaded' ? ', sample not loaded' : ''}` :
-      group === 'builds' ? `${r.haps} haps${r.samples === 'not loaded' ? ', sample not loaded' : ''}` :
+      group === 'builds' ? `${r.status !== 'ok' ? r.status + ', ' : ''}${r.haps} haps${r.samples === 'not loaded' ? ', sample not loaded' : ''}` :
       group === 'docs' ? `${r.status} ${r.path}` : `${r.checked} names`
     console.log(`${r.ok ? 'ok  ' : 'FAIL'} ${pad(r.name, 28)} ${extra}${r.problems.length ? ' :: ' + r.problems.join(' | ') : ''}`)
   }

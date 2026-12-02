@@ -12,7 +12,7 @@ import manifest from '../../../src/core/manifest/index.js'
 import seed from '../../../src/core/manifest/seed.json'
 import { docsUrl } from '../../../src/core/manifest/docs.js'
 import { print } from '../../../src/core/print/index.js'
-import { createProgram } from '../../../src/core/tree/index.js'
+import { createProgram, setTrackState, tracksOf } from '../../../src/core/tree/index.js'
 import { snippets, templates } from '../../../src/core/snippets/index.js'
 
 const SAMPLE_MAPS = ['/samples/uzu-drumkit/strudel.json']
@@ -97,24 +97,45 @@ async function run() {
     const problems = []
     let haps = 0
     let samples = 'n/a'
+    let status = 'ok'
     const codes = {}
-    for (const mode of ['display', 'export']) {
+    const base = b.make()
+    const tracks = tracksOf(base)
+    const noTracks = tracks.length === 0
+    const allMuted = !noTracks && tracks.every((t) => t.state === 'mute')
+    if (noTracks) status = 'no tracks by design'
+    if (allMuted) status = 'muted by design'
+    // A muted build is also checked with every track on: that copy must make sound.
+    let unmuted = null
+    if (allMuted) {
+      unmuted = base
+      for (const t of tracks) {
+        const r = setTrackState(unmuted, manifest, { trackId: t.id, state: 'on' })
+        if (r.refused) problems.push(`could not set track ${t.id} on: ${r.refused}`)
+        else unmuted = r.program
+      }
+    }
+    const variants = [
+      ...['display', 'export'].map((mode) => ({ label: mode, program: base, mode, needEvents: !noTracks && !allMuted })),
+      ...(unmuted ? ['display', 'export'].map((mode) => ({ label: `${mode} (all tracks on)`, program: unmuted, mode, needEvents: true })) : [])
+    ]
+    for (const v of variants) {
       let code
       try {
-        code = print(b.make(), manifest, mode).code
-        codes[mode] = code
+        code = print(v.program, manifest, v.mode).code
+        codes[v.label] = code
       } catch (e) {
-        problems.push(`${mode} print threw: ${msg(e)}`)
+        problems.push(`${v.label} print threw: ${msg(e)}`)
         continue
       }
       const r = await evaluate(code, 4)
-      for (const e of r.errors) problems.push(`${mode} eval error: ${e}`)
-      if (!r.errors.length && !r.isPattern) problems.push(`${mode} did not return a Pattern`)
-      if (!r.errors.length && r.isPattern && r.haps < 1) problems.push(`${mode} has no event in 4 cycles`)
-      haps = Math.max(haps, r.haps)
+      for (const e of r.errors) problems.push(`${v.label} eval error: ${e}`)
+      if (!r.errors.length && !r.isPattern) problems.push(`${v.label} did not return a Pattern`)
+      if (v.needEvents && !r.errors.length && r.isPattern && r.haps < 1) problems.push(`${v.label} has no event in 4 cycles`)
+      if (v.needEvents) haps = Math.max(haps, r.haps)
       if (usesSamples(code) && !samplesLoaded) samples = 'not loaded'
     }
-    add('builds', `${b.kind}:${b.id}`, `snippets/${b.kind}s`, { haps, samples, code: codes.display, problems })
+    add('builds', `${b.kind}:${b.id}`, `snippets/${b.kind}s`, { haps, samples, status, code: codes['display (all tracks on)'] ?? codes.display, problems })
   }
 
   // ---- docs
