@@ -1,0 +1,10 @@
+setcpm(126/4)
+
+kick: s("bd bd bd bd")
+  .gain(1).orbit(1)
+
+pad: n("0 2 4 7")
+  .gain(1).duckorbit("1").duckdepth(0.6).duckattack(0.2).orbit(2)
+
+bass: n("0 2 4 7")
+  .gain(1).orbit(3)

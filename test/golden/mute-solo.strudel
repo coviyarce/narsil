@@ -1,0 +1,10 @@
+setcpm(128/4)
+
+_kick: s("bd bd bd bd")
+  .gain(1).orbit(1)
+
+Ssnare: s("~ sd ~ sd")
+  .gain(1).orbit(2)
+
+lead: n("0 2 4 7")
+  .gain(1).orbit(3)

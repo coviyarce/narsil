@@ -1,0 +1,4 @@
+setcpm(124/4)
+
+snare: s("sd ~ ~ sd ~ ~ sd sd ~ ~ sd ~ ~ sd ~ ~")
+  .gain(1).orbit(1)
