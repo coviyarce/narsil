@@ -22,6 +22,8 @@ export const ACTIONS = ['add', 'up', 'down', 'duplicate', 'wrap', 'delete']
  * @property {any} icon
  * @property {string | null} parentId
  * @property {string[]} childIds
+ * @property {number} size how many rows share the parent
+ * @property {number} pos this row's place among them, from 1
  * @property {any} node
  * @property {{ trackId?: string, chainId?: string, chainKind?: string, role?: string, index?: number, patternOf?: { nodeId: string, prop: string }, chain?: any }} ctx
  */
@@ -37,13 +39,18 @@ export function buildRows(program, manifest) {
   /** @type {Row[]} */
   const rows = []
   const names = program.meta?.displayNames ?? {}
+  /** @type {Map<string, Row>} */
+  const byId = new Map()
 
   /** @returns {Row} */
   const push = (row) => {
     row.childIds = []
     rows.push(row)
-    const parent = rows.find((r) => r.id === row.parentId)
+    byId.set(row.id, row)
+    const parent = row.parentId ? byId.get(row.parentId) : undefined
     parent?.childIds.push(row.id)
+    row.pos = (parent?.childIds.length ?? 1)
+    row.size = 1
     return row
   }
 
@@ -106,7 +113,26 @@ export function buildRows(program, manifest) {
   const v = program.voice
   push({ id: v.id, kind: 'voice', level: 2, name: 'Voice', state: '', summary: `microphone ${v.mode}`, icon: ROW_ICONS.voice, parentId: root.id, childIds: [], node: v, ctx: {} })
   root.summary = `${rows.filter((r) => r.kind === 'track').length} tracks`
-  return { rows, byId: new Map(rows.map((r) => [r.id, r])) }
+  for (const r of rows) r.size = r.parentId ? byId.get(r.parentId).childIds.length : 1
+  return { rows, byId }
+}
+
+/**
+ * What an undo or redo changed, in a few words for the status line: "Filter is back", "Echo removed", "Echo moved".
+ * '' when it cannot be told.
+ * @param {{ rows: Row[], byId: Map<string, Row> }} before
+ * @param {{ rows: Row[], byId: Map<string, Row> }} after
+ */
+export function describeChange(before, after) {
+  const gone = before.rows.filter((r) => !after.byId.has(r.id))
+  const back = after.rows.filter((r) => !before.byId.has(r.id))
+  const top = (/** @type {Row[]} */ list) => list.find((r) => !list.some((o) => o.id === r.parentId))
+  if (back.length) return `${top(back).name} is back`
+  if (gone.length) return `${top(gone).name} removed`
+  const moved = after.rows.find((r) => before.byId.get(r.id) && (before.byId.get(r.id).pos !== r.pos || before.byId.get(r.id).parentId !== r.parentId))
+  if (moved) return `${moved.name} moved`
+  const changed = after.rows.find((r) => before.byId.get(r.id) && (before.byId.get(r.id).summary !== r.summary || before.byId.get(r.id).state !== r.state))
+  return changed ? `${changed.name} changed` : ''
 }
 
 // ---------------------------------------------------------------- the actions

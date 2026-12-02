@@ -8,7 +8,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, unref, 
 import { CpAlertDialog, CpContextMenu, CpKey, CpToolbar } from '@coviyarce/covi-pi-1-design'
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Copy, Layers, Plus, Trash2 } from 'lucide-vue-next'
 import manifestDefault from '../../core/manifest/index.js'
-import { ACTIONS, buildRows, planActions } from './rows.js'
+import { ACTIONS, buildRows, describeChange, planActions } from './rows.js'
 
 const props = defineProps({
   /** The store (createStore): program (a ref), state.selection, select, dispatch, undo, redo and optionally manifest. */
@@ -43,16 +43,6 @@ const visible = computed(() => {
   }
   return out
 })
-/** aria-setsize and aria-posinset: the row's place among the visible children of its parent. */
-const place = computed(() => {
-  const siblings = new Map()
-  for (const r of model.value.rows) siblings.set(r.parentId, [...(siblings.get(r.parentId) ?? []), r.id])
-  return (r) => {
-    const list = siblings.get(r.parentId) ?? [r.id]
-    return { size: list.length, pos: list.indexOf(r.id) + 1 }
-  }
-})
-
 const focusId = ref(null)
 let focusIndex = 0
 /** The one row in the tab order: the focused row, else the selected one, else the place the focus was. */
@@ -128,7 +118,8 @@ const pending = ref(null) // the delete waiting for a yes
 const confirmOpen = ref(false)
 
 /** Run one action on a row. Disabled and refused actions say why in the status line. */
-function run(action, row = target.value) {
+/** @param {'toolbar' | 'menu' | 'tree'} from where it came from; a toolbar key keeps the focus (except Delete) */
+function run(action, row = target.value, from = 'tree') {
   const plan = planActions(row, mf.value)[action]
   if (!plan.enabled) return say(plan.reason)
   if (action === 'add') {
@@ -136,18 +127,20 @@ function run(action, row = target.value) {
     return say(plan.say)
   }
   if (plan.confirm) {
-    pending.value = { plan, row }
+    pending.value = { plan, row, from }
     confirmOpen.value = true
     return
   }
-  execute(plan, row, action)
+  execute(plan, row, action, from)
 }
 
-function execute(plan, row, action) {
+function execute(plan, row, action, from = 'tree') {
   const landing = action === 'delete' ? neighbours(row) : []
+  const before = new Set(program.value.children.map((c) => c.id))
   const result = props.store.dispatch(plan.command, plan.args)
   if (result.refused) return say(result.refused)
   if (result.noop) return say('Nothing changed.')
+  skipAnnounce = true // this action says what it did itself
   say(plan.say)
   if (action === 'delete') {
     const next = landing.find((id) => model.value.byId.has(id))
@@ -156,19 +149,18 @@ function execute(plan, row, action) {
       focusRow(next)
     }
   } else if (action === 'duplicate') {
-    const at = program.value.children.findIndex((c) => c.id === row.id)
-    const copy = program.value.children[at + 1]
+    const copy = program.value.children.find((c) => c.type === 'track' && !before.has(c.id))
     if (copy) {
       props.store.select(copy.id)
-      focusRow(copy.id)
+      if (from !== 'toolbar') focusRow(copy.id)
     }
-  } else focusRow(row.id)
+  } else if (from !== 'toolbar') focusRow(row.id)
 }
 
 function onConfirm() {
   const p = pending.value
   pending.value = null
-  if (p) execute(p.plan, p.row, 'delete')
+  if (p) execute(p.plan, p.row, 'delete', p.from)
 }
 function onCancelConfirm() {
   const p = pending.value
@@ -177,16 +169,56 @@ function onCancelConfirm() {
   if (p) focusRow(p.row.id)
 }
 
-function undoRedo(which) {
-  const result = props.store[which]()
-  say(result.refused ?? (which === 'undo' ? 'Undone.' : 'Redone.'))
-  focusRow(activeId.value)
+/** Ctrl/Cmd+Z and Shift+Z reach the app; the tree only notes which one it was, to say what changed. */
+let lastHistory = ''
+function noteHistory(e) {
+  const k = e.key.toLowerCase()
+  lastHistory = k === 'y' || e.shiftKey ? 'Redone' : 'Undone'
 }
 
+let skipAnnounce = false
+let lastSelected = null
+watch(selectedId, (id) => id && (lastSelected = id), { flush: 'sync', immediate: true })
+
+/** When the program changes under the tree: say what an undo or redo did, keep the selection alive, re-place focus. */
+watch(
+  model,
+  (now, was) => {
+    const word = lastHistory
+    lastHistory = ''
+    if (skipAnnounce) skipAnnounce = false
+    else if (word) {
+      const what = describeChange(was, now)
+      say(what ? `${word}: ${what}` : `${word}.`)
+    }
+    // A selected node that is gone: its nearest ancestor that survives.
+    const sel = lastSelected
+    if (sel && !now.byId.has(sel) && was.byId.has(sel)) {
+      let p = was.byId.get(sel).parentId
+      while (p && !now.byId.has(p)) p = was.byId.get(p)?.parentId ?? null
+      if (p) props.store.select(p)
+    }
+    // Focus that lost its row (the element left the page) comes back to the nearest row.
+    nextTick(() => {
+      if (document.activeElement === document.body && activeId.value) focusRow(activeId.value)
+    })
+  },
+  { flush: 'post' }
+)
+
+// The menu hands focus to its nameless area when it closes; the tree row is where the keyboard belongs. An action
+// chosen in the menu runs after that, so a confirm dialog opens from the row and returns to it.
+let menuAction = null
 function onMenuSelect(action) {
-  run(action)
-  // The menu hands focus back to its area; the tree row is where the keyboard belongs.
-  nextTick(() => activeId.value && rowEl(activeId.value)?.focus())
+  menuAction = action
+}
+async function onMenuClose() {
+  const action = menuAction
+  menuAction = null
+  const at = document.activeElement
+  const lost = !at || at === document.body || at.matches('.cp-context-menu__area') || at.closest('[role="menu"]')
+  if (lost || action) await focusRow(activeId.value)
+  if (action) run(action, target.value, 'menu')
 }
 
 // The disabled key under the keyboard says why in plain view, not only to a screen reader.
@@ -210,6 +242,15 @@ function onRowClick(row) {
   focusId.value = row.id
 }
 function toggle(row, open = folded.value.has(row.id)) {
+  if (!open) {
+    // Folding a row above the focused one: the focus goes to the row that stays.
+    let p = model.value.byId.get(focusId.value)?.parentId
+    while (p && p !== row.id) p = model.value.byId.get(p)?.parentId
+    if (p) {
+      focusId.value = row.id
+      if (root.value?.contains(document.activeElement)) focusRow(row.id)
+    }
+  }
   const next = new Set(folded.value)
   if (open) next.delete(row.id)
   else next.add(row.id)
@@ -247,11 +288,8 @@ function onKeydown(e) {
     const r = v[Math.max(0, Math.min(v.length - 1, i))]
     if (r) focusRow(r.id)
   }
-  // Undo and redo.
-  if ((e.ctrlKey || e.metaKey) && !e.altKey && (key.toLowerCase() === 'z' || key.toLowerCase() === 'y')) {
-    done()
-    return undoRedo(key.toLowerCase() === 'y' || e.shiftKey ? 'redo' : 'undo')
-  }
+  // Undo and redo belong to the app: the event is left alone and only noted.
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && ['z', 'y'].includes(key.toLowerCase())) return noteHistory(e)
   // Alt+Up and Alt+Down move the row, Delete removes it, Insert adds: each acts on the row under the focus.
   if (e.altKey && (key === 'ArrowUp' || key === 'ArrowDown')) {
     done()
@@ -264,7 +302,7 @@ function onKeydown(e) {
     select(row)
     return run('delete', row)
   }
-  if (key === 'Insert') {
+  if (key === 'Insert' || key === '+') {
     done()
     select(row)
     return run('add', row)
@@ -337,16 +375,16 @@ onBeforeUnmount(() => (pending.value = null))
         :disabled-reason-id="`${uid}-why-${a}`"
         :data-action="a"
         class="ns-tree__key"
-        @press="run(a)"
+        @press="run(a, target, 'toolbar')"
         @click.capture="onDisabledPress(a)"
       />
     </CpToolbar>
     <template v-for="a in ACTIONS" :key="a">
-      <span v-if="!plans[a].enabled" :id="`${uid}-why-${a}`" class="ns-sr-only">{{ plans[a].reason }}</span>
+      <span v-if="!plans[a].enabled" :id="`${uid}-why-${a}`" class="cp-sr-only">{{ plans[a].reason }}</span>
     </template>
     <p class="ns-tree__reason" aria-hidden="true">{{ hintFor || ' ' }}</p>
 
-    <CpContextMenu :items="menuItems" label="Tree actions" hint="" class="ns-tree__menu" @select="onMenuSelect">
+    <CpContextMenu :items="menuItems" label="Tree actions" hint="" class="ns-tree__menu" @select="onMenuSelect" @close="onMenuClose">
       <div
         ref="root"
         class="ns-tree__body"
@@ -364,8 +402,8 @@ onBeforeUnmount(() => (pending.value = null))
           :data-row="row.id"
           :data-kind="row.kind"
           :aria-level="row.level"
-          :aria-setsize="place(row).size"
-          :aria-posinset="place(row).pos"
+          :aria-setsize="row.size"
+          :aria-posinset="row.pos"
           :aria-expanded="row.childIds.length ? String(isOpen(row)) : undefined"
           :aria-selected="row.id === selectedId ? 'true' : 'false'"
           :tabindex="row.id === activeId ? 0 : -1"
@@ -379,15 +417,17 @@ onBeforeUnmount(() => (pending.value = null))
           </span>
           <component :is="row.icon" class="ns-tree__icon" :size="16" :stroke-width="1.5" aria-hidden="true" />
           <span class="ns-tree__name">{{ row.name }}</span>
+          <span v-if="row.state" class="cp-sr-only">, </span>
           <span v-if="row.state" class="ns-tree__state" :data-state="row.state">{{ row.state }}</span>
+          <span v-if="row.summary" class="cp-sr-only">, </span>
           <span v-if="row.summary" class="ns-tree__dot" aria-hidden="true">·</span>
           <span v-if="row.summary" class="ns-tree__summary">{{ row.summary }}</span>
         </div>
       </div>
     </CpContextMenu>
 
-    <p :id="`${uid}-help`" class="ns-sr-only">
-      Up and Down move, Right and Left open and close, Enter selects. Alt with Up or Down moves the piece, Delete removes it, Control and Z undoes. Shift and F10 opens the actions menu.
+    <p :id="`${uid}-help`" class="cp-sr-only">
+      Up and Down move, Right and Left open and close, Enter selects. Alt with Up or Down moves the piece, Delete removes it, Plus or Insert adds, Control (Command on a Mac) and Z undoes. Shift and F10 opens the actions menu.
     </p>
     <p class="ns-tree__status" role="status" aria-live="polite" data-testid="tree-status">{{ status }}</p>
 
@@ -467,10 +507,6 @@ onBeforeUnmount(() => (pending.value = null))
 .ns-tree__summary { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--cp-ink-muted); font-size: var(--cp-text-label); }
 .ns-tree__row.is-selected .ns-tree__summary { color: var(--cp-ink); }
 .ns-tree__status { margin: 0; min-height: 1.4em; font-size: var(--cp-text-label); color: var(--cp-ink); }
-.ns-sr-only {
-  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
-  clip-path: inset(50%); white-space: nowrap; border: 0;
-}
 
 @media (forced-colors: active) {
   .ns-tree__body { border: 1px solid CanvasText; }

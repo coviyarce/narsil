@@ -66,7 +66,7 @@ for (const scheme of ['light', 'dark']) {
   check((await status(page)).startsWith('Echo cannot go above'), `${scheme}: a refused move says why: "${await status(page)}"`)
   await page.keyboard.press('Control+z')
   await page.waitForTimeout(100)
-  check((await status(page)) === 'Undone.', `${scheme}: Ctrl+Z undoes`)
+  check((await status(page)).startsWith('Undone'), `${scheme}: Ctrl+Z undoes`)
   await page.keyboard.press('Delete')
   await page.waitForTimeout(100)
   check((await status(page)).endsWith('deleted'), `${scheme}: Delete removes ("${await status(page)}")`)
@@ -99,6 +99,8 @@ for (const scheme of ['light', 'dark']) {
   await axe(page, `${scheme} context menu`)
   await page.screenshot({ path: `shots/c4-tree-menu-1366-${scheme}.png` })
   await page.keyboard.press('Escape')
+  await page.waitForTimeout(200)
+  check((await page.evaluate(() => document.activeElement.getAttribute('role'))) === 'treeitem', `${scheme}: focus is back on a tree row after Escape from the menu`)
 
   check(errors.length === 0, `${scheme}: no console errors ${errors.join(' | ')}`)
   await ctx.close()

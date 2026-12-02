@@ -30,12 +30,20 @@ const flush = async () => {
   await nextTick()
 }
 
+/** The app owns Ctrl/Cmd+Z; this stands in for it. */
+const appUndo = (e) => {
+  const k = e.key.toLowerCase()
+  if ((e.ctrlKey || e.metaKey) && k === 'z') (e.shiftKey ? store.redo() : store.undo())
+}
+
 function setup(tpl = template) {
   store = createStore({ engine: createMockEngine(), manifest, print, storage: null, template: tpl })
   wrapper = mount(NsTree, { props: { store }, attachTo: document.body })
+  document.addEventListener('keydown', appUndo)
   return store
 }
 afterEach(() => {
+  document.removeEventListener('keydown', appUndo)
   wrapper?.unmount()
   store?.dispose()
   document.body.innerHTML = ''
@@ -192,13 +200,15 @@ describe('NsTree keyboard', () => {
     expect(store.state.selection.nodeId).toBe(document.activeElement.dataset.row)
 
     await press('z', { ctrlKey: true })
-    expect(status()).toBe('Undone.')
+    expect(status()).toBe('Undone: Filter is back')
+    expect(document.activeElement.getAttribute('role')).toBe('treeitem')
     expect(linkNames('Acid')).toEqual(['Filter', 'Echo', 'Mixer'])
     expect(names()).toContain('Filter')
 
     await press('z', { ctrlKey: true, shiftKey: true })
-    expect(status()).toBe('Redone.')
+    expect(status()).toBe('Redone: Filter removed')
     expect(linkNames('Acid')).toEqual(['Echo', 'Mixer'])
+    expect(document.activeElement.getAttribute('role')).toBe('treeitem')
   })
 
   it('runs Alt+Up on the focused row even when another row was selected', async () => {
@@ -282,6 +292,8 @@ describe('NsTree actions', () => {
     await flush()
     expect(trackNamed('Kick')).toBeUndefined()
     expect(status()).toBe('Kick deleted')
+    expect(document.activeElement.getAttribute('role')).toBe('treeitem')
+    expect(store.state.selection.nodeId).toBe(document.activeElement.dataset.row)
   })
 
   it('keeps the track when the question is answered with Cancel', async () => {
@@ -302,19 +314,39 @@ describe('NsTree actions', () => {
 
   it('duplicates a track and moves to the copy', async () => {
     await rowNamed('Acid').trigger('click')
-    await wrapper.find('[data-action="duplicate"]').trigger('click')
+    const key = wrapper.find('[data-action="duplicate"]')
+    key.element.focus()
+    await key.trigger('click')
     await flush()
     expect(status()).toBe('Acid duplicated')
     expect(tracksOf(store.program.value)).toHaveLength(3)
     expect(rowNamed('Acid copy').attributes('aria-selected')).toBe('true')
-    expect(document.activeElement.dataset.row).toBe(rowNamed('Acid copy').attributes('data-row'))
+    expect(document.activeElement).toBe(key.element) // from the toolbar the focus stays
   })
 
-  it('moves with the toolbar keys too', async () => {
+  it('moves with the toolbar keys too, and the focus stays on the key', async () => {
     await rowNamed('Echo').trigger('click')
-    await wrapper.find('[data-action="up"]').trigger('click')
+    const up = wrapper.find('[data-action="up"]')
+    up.element.focus()
+    await up.trigger('click')
+    await flush()
     expect(status()).toBe('Echo moved above Filter')
     expect(linkNames('Acid')).toEqual(['Echo', 'Filter', 'Mixer'])
+    expect(document.activeElement).toBe(up.element)
+  })
+
+  it('adds with Plus as well as Insert', async () => {
+    await focusRow(rowNamed('Acid'))
+    await press('+')
+    expect(wrapper.emitted('add').at(-1)[0].trackId).toBe(trackNamed('Acid').id)
+    await press('Insert')
+    expect(wrapper.emitted('add')).toHaveLength(2)
+  })
+
+  it('gives each row a hidden comma between its name, state and summary', () => {
+    const seps = rowNamed('Acid').findAll('.cp-sr-only').map((e) => e.text())
+    expect(seps).toEqual([',', ','])
+    expect(wrapper.find('.ns-sr-only').exists()).toBe(false)
   })
 
   it('asks the host for the Palette with the place to add to', async () => {
@@ -339,11 +371,63 @@ describe('NsTree actions', () => {
     expect(menu.exists()).toBe(true)
     const items = menu.findAll('[role="menuitem"]').map((i) => i.find('.cp-context-menu__label').text())
     expect(items).toEqual(['Add', 'Move up', 'Move down', 'Duplicate', 'Wrap in Layer', 'Delete'])
+    expect(wrapper.find('.cp-context-menu__shortcut').text()).toBe('Insert')
     const disabled = menu.findAll('[role="menuitem"][aria-disabled="true"]').map((i) => i.find('.cp-context-menu__label').text())
     expect(disabled).toEqual(['Move down', 'Duplicate', 'Wrap in Layer'])
     await menu.findAll('[role="menuitem"]')[1].trigger('click')
     await flush()
+    await flush()
     expect(linkNames('Acid')).toEqual(['Echo', 'Filter', 'Mixer'])
+    expect(document.activeElement.dataset.row).toBe(rowNamed('Echo').attributes('data-row'))
+  })
+
+  it('returns the focus to the row, not the nameless area, when the menu closes with Escape', async () => {
+    await rowNamed('Echo').trigger('contextmenu', { clientX: 40, clientY: 40 })
+    await flush()
+    const item = wrapper.find('[role="menuitem"]')
+    item.element.focus()
+    await item.trigger('keydown', { key: 'Escape' })
+    await flush()
+    await flush()
+    expect(wrapper.find('[role="menu"]').exists()).toBe(false)
+    expect(document.activeElement.getAttribute('role')).toBe('treeitem')
+    expect(document.activeElement.dataset.row).toBe(rowNamed('Echo').attributes('data-row'))
+  })
+
+  it('starts a track delete from the menu, asks, and lands on a row after yes', async () => {
+    await rowNamed('Kick').trigger('contextmenu', { clientX: 40, clientY: 40 })
+    await flush()
+    const del = wrapper.findAll('[role="menuitem"]').find((i) => i.text().startsWith('Delete'))
+    await del.trigger('click')
+    await flush()
+    await flush()
+    const dialog = wrapper.find('dialog[role="alertdialog"]')
+    expect(dialog.text()).toContain('Delete Kick?')
+    expect(trackNamed('Kick')).toBeDefined()
+    await dialog.findAll('button').find((b) => b.text() === 'Delete').trigger('click')
+    await flush()
+    await flush()
+    expect(trackNamed('Kick')).toBeUndefined()
+    expect(document.activeElement.getAttribute('role')).toBe('treeitem')
+    expect(store.state.selection.nodeId).toBe(document.activeElement.dataset.row)
+  })
+
+  it('moves the focus to the folded row when a click folds the row above the focused child', async () => {
+    await focusRow(rowNamed('Filter'))
+    await rowNamed('Acid').find('.ns-tree__twisty').trigger('click')
+    await flush()
+    expect(rowNamed('Acid').attributes('aria-expanded')).toBe('false')
+    expect(document.activeElement.dataset.row).toBe(rowNamed('Acid').attributes('data-row'))
+    expect(wrapper.findAll('[tabindex="0"][role="treeitem"]')).toHaveLength(1)
+  })
+
+  it('selects the nearest surviving ancestor when the selected node disappears', async () => {
+    const echo = rowNamed('Echo').attributes('data-row')
+    store.select(echo)
+    store.dispatch('removePiece', { nodeId: echo })
+    await flush()
+    await flush()
+    expect(store.state.selection.nodeId).toBe(trackNamed('Acid').id)
   })
 
   it('opens the folds above a row that is selected from outside', async () => {

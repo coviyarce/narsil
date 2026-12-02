@@ -59,8 +59,19 @@ function candidates(/** @type {any} */ piece) {
   return [...new Set([...macros, ...primary, ...shown])]
 }
 
+/** Programs are immutable, so a piece that did not change is the same object and keeps its summary. */
+const cache = new WeakMap()
+
 /** "cutoff 800 Hz · depth 7.4 live" for a piece node ('' when it has nothing to show). */
 export function summarizePiece(/** @type {any} */ node, /** @type {Manifest} */ manifest) {
+  let byNode = cache.get(manifest)
+  if (!byNode) cache.set(manifest, (byNode = new WeakMap()))
+  let text = byNode.get(node)
+  if (text === undefined) byNode.set(node, (text = computePiece(node, manifest)))
+  return text
+}
+
+function computePiece(/** @type {any} */ node, /** @type {Manifest} */ manifest) {
   const piece = manifest.byId(node.piece)
   if (!piece) return ''
   const parts = []

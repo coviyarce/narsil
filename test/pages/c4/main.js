@@ -26,6 +26,10 @@ function template() {
 
 const store = createStore({ engine: createMockEngine(), manifest, print: () => ({ code: '', spans: [] }), storage: null, template })
 window.__store = store
+// The app owns Ctrl/Cmd+Z; the page stands in for it.
+document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') (e.shiftKey ? store.redo() : store.undo())
+})
 store.setTrackState(tracksOf(store.program.value)[0].id, 'mute')
 
 createApp({
