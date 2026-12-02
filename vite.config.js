@@ -12,5 +12,11 @@ export default defineConfig({
   build: {
     chunkSizeWarningLimit: 2500,
     rollupOptions: { input: { main: page('./index.html'), spike: page('./spike/index.html') } }
+  },
+  test: {
+    environment: 'happy-dom',
+    // The design system ships per-component CSS imports; let Vite (not Node) load it.
+    server: { deps: { inline: ['@coviyarce/covi-pi-1-design'] } },
+    include: ['test/**/*.test.js']
   }
 })

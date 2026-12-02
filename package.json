@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "publish": "npm run build && ./scripts/publish.sh narsil dist"
+    "publish": "npm run build && ./scripts/publish.sh narsil dist",
+    "test": "vitest run",
+    "typecheck": "tsc -p jsconfig.json"
   },
   "dependencies": {
     "@coviyarce/covi-pi-1-design": "file:vendor/coviyarce-covi-pi-1-design-3.1.2.tgz",
@@ -23,6 +25,10 @@
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "6.0.10",
-    "vite": "8.3.5"
+    "@vue/test-utils": "2.4.6",
+    "happy-dom": "20.0.10",
+    "typescript": "7.0.2",
+    "vite": "8.3.5",
+    "vitest": "5.0.3"
   }
 }
