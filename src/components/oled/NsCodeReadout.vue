@@ -13,7 +13,7 @@ let nextId = 0
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, ref, watch } from 'vue'
 import { subscribeFrame, throttled } from './frameLoop.js'
 import { useReducedMotion } from './motion.js'
-import { buildSegments, segmentAt, selectedRange, stepTargets } from './segments.js'
+import { buildSegments, lineGroups, segmentAt, selectedRange, stepTargets } from './segments.js'
 
 const props = defineProps({
   /** The printer's output: { code, spans }. */
@@ -34,6 +34,7 @@ const root = ref(null)
 const reduced = useReducedMotion(() => props.reducedMotion)
 
 const segments = computed(() => buildSegments(props.printed?.code ?? '', props.printed?.spans ?? []))
+const lines = computed(() => lineGroups(segments.value))
 const spans = computed(() => props.printed?.spans ?? [])
 const selection = computed(() => props.store.state.selection)
 const errors = computed(() => props.store.state.errors ?? {})
@@ -185,7 +186,7 @@ onBeforeUnmount(() => {
   <div class="ns-code" :data-reduced="reduced() ? 'true' : null">
     <div ref="root" class="ns-code__scroll" role="group" tabindex="0" :aria-label="label" :aria-describedby="hintId" @click="onClick" @keydown="onKeydown">
       <p :id="hintId" class="ns-sr-only">Generated code. Up and Down arrow keys move the selection between pieces. Click or tap a word to select its piece.</p>
-      <pre class="ns-code__pre"><span v-for="(s, i) in segments" :key="s.from" :class="classes[i]" :data-i="i" :data-node="s.nodeId" :data-prop="s.prop">{{ s.text }}</span></pre>
+      <pre class="ns-code__pre"><span v-for="line in lines" :key="line[0]" class="ns-code__line"><span v-for="i in line" :key="segments[i].from" :class="[classes[i], segments[i].text === '\n' && 'ns-code__nl']" :data-i="i" :data-node="segments[i].nodeId" :data-prop="segments[i].prop">{{ segments[i].text }}</span></span></pre>
     </div>
     <p class="ns-code__status" :class="{ 'is-error': errorText }" role="status">{{ errorText }}</p>
   </div>
@@ -206,7 +207,31 @@ onBeforeUnmount(() => {
   outline: var(--cp-focus-width, 2px) solid var(--cp-focus, var(--cp-blue-graphic));
   outline-offset: var(--cp-focus-offset, 2px);
 }
-.ns-code__pre { margin: 0; font: inherit; white-space: pre; user-select: text; }
+.ns-code__pre { margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+/* Long lines wrap with a hanging indent: continuation rows sit 4ch in and carry a small return arrow in the gutter.
+   The arrow is a masked pseudo-element, so it is neither text nor selectable and never reaches a copy. */
+.ns-code__line {
+  display: block;
+  position: relative;
+  min-height: 1lh;
+  padding-inline-start: 4ch;
+  text-indent: -4ch;
+}
+.ns-code__line::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 1lh;
+  bottom: 0;
+  width: 4ch;
+  background: var(--cp-oled-dim);
+  opacity: 0.8;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M16 2v9a3 3 0 0 0 3 3h10M25 10l4 4-4 4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 4ch 1lh repeat-y;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'%3E%3Cpath d='M16 2v9a3 3 0 0 0 3 3h10M25 10l4 4-4 4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") 0 0 / 4ch 1lh repeat-y;
+  pointer-events: none;
+}
+/* The newline is hidden (the line block already breaks) but stays in the DOM, so textContent is the code. */
+.ns-code__nl { display: none; }
 .ns-code__tok { cursor: pointer; }
 .ns-code__tok--function { color: var(--cp-blue-graphic); }
 .ns-code__tok--pattern { color: var(--cp-green-graphic); }

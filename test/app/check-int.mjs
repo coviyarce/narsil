@@ -60,6 +60,35 @@ for (const scheme of ['light', 'dark']) {
   console.log('display:', JSON.stringify((await page.textContent('.ns-screen')).slice(0, 120)))
   check(`${scheme}: shows the trance template`, ['acid:', 'kick:', 'bass:', 'hats:', '_riser:'].every((p) => first.some((l) => l.startsWith(p))) && /140\s*BPM/.test(await page.textContent('.ns-screen')), first.filter((l) => /^_?\w+:/.test(l)).map((l) => l.split(/[( ]/)[0]).join(' '))
   check(`${scheme}: the key reads G min on the screen`, (await page.textContent('.ns-screen')).includes('G min'))
+  // long lines wrap with a hanging indent, never cut off, and copy as the same text
+  const wrap = await page.evaluate(() => {
+    const scroll = document.querySelector('.ns-code__scroll')
+    const pre = document.querySelector('.ns-code__pre')
+    const line = pre.querySelector('.ns-code__line')
+    const tok = line.querySelector('.ns-code__tok')
+    const saved = tok.textContent
+    const lh = parseFloat(getComputedStyle(line).lineHeight)
+    const rows = (el) => Math.round(el.getBoundingClientRect().height / lh)
+    tok.textContent = saved + ` .note("${'0 4 7 9 '.repeat(40)}").s("supersaw")`
+    const rowsLong = rows(line)
+    const r = document.createRange()
+    r.selectNodeContents(tok)
+    const xs = [...r.getClientRects()].map((q) => Math.round(q.left))
+    const left = line.getBoundingClientRect().left
+    const indent = Math.max(...xs) - left
+    const ch = parseFloat(getComputedStyle(line).fontSize) * 0.6
+    const noHScroll = scroll.scrollWidth <= scroll.clientWidth + 1
+    const sel = getSelection()
+    sel.selectAllChildren(pre)
+    const copied = sel.toString()
+    sel.removeAllRanges()
+    const mark = getComputedStyle(line, '::before').content
+    tok.textContent = saved
+    return { rowsLong, indent, ch, noHScroll, doubled: /\n\n/.test(copied) && !/\n\n/.test(pre.textContent), mark }
+  })
+  check(`${scheme}: a long line wraps onto more rows`, wrap.rowsLong > 1, `${wrap.rowsLong} rows`)
+  check(`${scheme}: continuation rows hang 4 ch in, no sideways scroll`, wrap.indent >= wrap.ch * 3 && wrap.noHScroll, `indent ${wrap.indent}px, ch ${wrap.ch.toFixed(1)}px`)
+  check(`${scheme}: copying the code gives no extra blank lines, the continuation mark is not text`, !wrap.doubled && wrap.mark === '""', `mark content ${wrap.mark}`)
   await axe('stopped, nothing selected')
 
   // 2. Play
@@ -111,7 +140,7 @@ for (const scheme of ['light', 'dark']) {
   check(`${scheme}: the envelope knob changes the code number`, after !== before, `${before.match(/lpenv\(([^)]*)\)/)?.[1]} -> ${after.match(/lpenv\(([^)]*)\)/)?.[1]}`)
   check(`${scheme}: the envelope knob does not evaluate`, (await evals()) === e1, `evals ${e1} -> ${await evals()}`)
   // one plain Arrow key must move a fine-step number (Envelope 0..9 step 0.1)
-  const numOf = async () => Number((await code()).match(/lpenv\(([^)]*)\)/)?.[1])
+  const numOf = async () => Number((await code()).match(/lpenv\(slider\(([\d.]+)/)?.[1])
   const n0 = await numOf()
   await knob.focus()
   await page.keyboard.press('ArrowUp')

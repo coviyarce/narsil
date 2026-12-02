@@ -4,7 +4,7 @@ import { nextTick, reactive } from 'vue'
 import NsCodeReadout from '../../src/components/oled/NsCodeReadout.vue'
 import NsScope from '../../src/components/oled/NsScope.vue'
 import NsOled from '../../src/components/oled/NsOled.vue'
-import { buildSegments } from '../../src/components/oled/segments.js'
+import { buildSegments, lineGroups } from '../../src/components/oled/segments.js'
 import { fixture } from '../pages/c3/fixture.js'
 
 // A frame loop under the test's control: rAF callbacks wait until `frame(t)` runs them.
@@ -65,6 +65,27 @@ describe('NsCodeReadout rendering', () => {
     expect(buildSegments('a b\n c', []).map((s) => s.text).join('')).toBe('a b\n c')
     expect(buildSegments('', [])).toEqual([])
     expect(buildSegments('abc', [{ from: 1, to: 99, nodeId: 'x', kind: 'name' }]).map((s) => s.text).join('')).toBe('abc')
+  })
+
+  it('cuts around newlines and groups the segments by line, long lines included', () => {
+    const long = `acid: note("${'0 4 7 9 '.repeat(30)}").s("sawtooth")\n\nkick: s("bd*4")`
+    const segs = buildSegments(long, [{ from: 6, to: 20, nodeId: 'a', kind: 'function' }])
+    expect(segs.map((s) => s.text).join('')).toBe(long)
+    expect(segs.every((s) => s.text === '\n' || !s.text.includes('\n'))).toBe(true)
+    const groups = lineGroups(segs)
+    expect(groups.map((g) => g.map((i) => segs[i].text).join(''))).toEqual(long.split('\n').map((l, i, a) => (i < a.length - 1 ? l + '\n' : l)))
+    expect(lineGroups([])).toEqual([])
+  })
+
+  it('renders one block per line (a blank line keeps its height) and keeps textContent equal to the code', () => {
+    const long = `acid: note("${'0 4 7 9 '.repeat(30)}").s("sawtooth")\n\nkick: s("bd*4")\n`
+    setup({ printed: { code: long, spans: [{ from: 6, to: 40, nodeId: 'n', kind: 'pattern' }] } })
+    expect(wrapper.element.querySelector('pre').textContent).toBe(long)
+    const lines = wrapper.findAll('.ns-code__line')
+    expect(lines).toHaveLength(3)
+    expect(lines[0].classes()).toContain('ns-code__line')
+    expect(lines[1].text()).toBe('')
+    expect(wrapper.findAll('.ns-code__nl')).toHaveLength(3)
   })
 
   it('colours each token by the kind of its tightest span', () => {

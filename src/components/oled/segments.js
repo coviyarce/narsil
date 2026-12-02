@@ -1,6 +1,7 @@
 // Turning printed code and its spans into text segments (PLAN 3.8). Spans nest (a node's whole span holds its
 // property spans), so the code is cut at every span edge and each piece takes the tightest span that covers it.
-// Joining the segments gives the code back exactly.
+// Segments never straddle a line: the code is also cut around every newline, so the read-out can wrap each line on
+// its own. Joining the segments gives the code back exactly.
 
 /** @typedef {import('../../contracts/tree').Span} Span */
 /** @typedef {{ from: number, to: number, text: string, kind: string, nodeId: string | null, prop: string | null }} Segment */
@@ -9,6 +10,7 @@ export function buildSegments(/** @type {string} */ code, /** @type {Span[]} */ 
   const good = (spans ?? []).filter((s) => s && s.from >= 0 && s.to <= code.length && s.to > s.from)
   const cuts = new Set([0, code.length])
   for (const s of good) { cuts.add(s.from); cuts.add(s.to) }
+  for (let at = code.indexOf('\n'); at >= 0; at = code.indexOf('\n', at + 1)) { cuts.add(at); cuts.add(at + 1) }
   const points = [...cuts].sort((a, b) => a - b)
   /** @type {Segment[]} */
   const out = []
@@ -57,4 +59,17 @@ export function segmentAt(/** @type {Segment[]} */ segs, /** @type {number} */ p
     else lo = mid + 1
   }
   return lo
+}
+
+/** Segment indexes grouped by line: a line ends with the segment that is its newline. Empty code has no lines. */
+export function lineGroups(/** @type {Segment[]} */ segs) {
+  /** @type {number[][]} */
+  const out = []
+  let line = []
+  segs.forEach((s, i) => {
+    line.push(i)
+    if (s.text === '\n') { out.push(line); line = [] }
+  })
+  if (line.length) out.push(line)
+  return out
 }
