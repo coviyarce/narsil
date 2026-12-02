@@ -11,7 +11,9 @@ export default defineConfig({
   resolve: { dedupe: ['@strudel/core', '@strudel/mini', '@strudel/tonal', '@strudel/transpiler', 'superdough'] },
   build: {
     chunkSizeWarningLimit: 2500,
-    rollupOptions: { input: { main: page('./index.html'), spike: page('./spike/index.html') } }
+    rollupOptions: {
+      input: { main: page('./index.html'), spike: page('./spike/index.html'), app: page('./app/index.html') }
+    }
   },
   test: {
     environment: 'happy-dom',
