@@ -7,8 +7,15 @@ export type Value =
   | { t: 'rhythm'; bars: 1 | 2 | 4; token: string; steps: boolean[] } // 16 steps per bar in the model
   | { t: 'mini'; src: string } // mini-notation as typed (double quoted, highlighted)
   | { t: 'track'; ref: string } // another track's node id (duck target)
-  | { t: 'chain'; chain: Chain } // a nested expression
+  | { t: 'chain'; chain: Chain } // a nested expression; a pattern with Add/Subtract is a chain whose head is a LiteralNode
+  | { t: 'chains'; chains: Chain[] } // the children of a container (stack(a, b, ...)), in order
   | { t: 'raw'; src: string }
+
+// Conventions settled with A5 (2026-12-02):
+// - The orbit lives only on TrackNode.orbit; the Mixer's hidden `orbit` prop is never stored, the printer emits
+//   .orbit(n) from the track.
+// - An unset track reference (duck target) is an absent key in props, not a null value; the printer prints nothing.
+// - Master and Voice props are free-form (no manifest piece); their names are fixed by the engine contract.
 
 export interface PieceNode { type: 'piece'; id: string; piece: string; props: Record<string, Value> }
 export interface LiteralNode { type: 'literal'; id: string; value: Value }
