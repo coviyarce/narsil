@@ -54,7 +54,8 @@ export function createBus({ audioContext, getMaster }) {
     if (master && master !== tapped) {
       try { tapped?.disconnect(mixBus) } catch { /* already gone */ }
       master.connect(mixBus)
-      if (master.gain) master.gain.value = MASTER_TRIM // superdough rebuilds this node only in reset()
+      const trim = /** @type {GainNode} */ (master).gain
+      if (trim) trim.value = MASTER_TRIM // superdough rebuilds this node only in reset()
       tapped = master
     }
     return tapped !== null
