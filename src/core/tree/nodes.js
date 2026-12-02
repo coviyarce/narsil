@@ -9,6 +9,7 @@
 /** @typedef {import('../../contracts/manifest').Prop} Prop */
 
 import { lowestFreeOrbit, uniqueLabel } from './labels.js'
+import { freezeInDev } from './immutable.js'
 
 /** The Mixer sits at this stage. A track always has exactly one, last in its chain. */
 export const MIXER_STAGE = 4
@@ -16,17 +17,25 @@ export const MIXER_STAGE = 4
 /** An id allocator is `{ next(): string }`; ids are `n1`, `n2`... */
 export function idAllocator(start = 1) {
   let n = start
-  return { next: () => `n${n++}` }
+  return { next: () => `n${n++}`, get counter() { return n } }
 }
 
-/** An allocator that never repeats an id already in the program (`n<k>` with k above every existing k). */
+/**
+ * An allocator that never repeats an id: it starts at max(meta.nextId, highest `n<k>` in the program + 1). Ids are
+ * never reused after a delete. A command writes `ids.counter` back to `meta.nextId` (see withIds).
+ */
 export function idsFor(/** @type {Program} */ program) {
   let max = 0
-  for (const f of walk(program)) {
+  for (const f of walk(program, undefined)) {
     const m = /^n(\d+)$/.exec(f.node.id)
     if (m) max = Math.max(max, Number(m[1]))
   }
-  return idAllocator(max + 1)
+  return idAllocator(Math.max(program.meta?.nextId ?? 1, max + 1))
+}
+
+/** The program with meta.nextId moved up to the allocator's counter. */
+export function withIds(/** @type {Program} */ program, /** @type {{ counter: number }} */ ids) {
+  return program.meta.nextId === ids.counter ? program : { ...program, meta: { ...program.meta, nextId: ids.counter } }
 }
 
 /** @param {any} ctx a program, an allocator, or nothing (ids from n1) */
@@ -39,13 +48,15 @@ function allocatorOf(ctx) {
 /** A new, empty program: a Tempo and the Voice. Tracks are added with addPiece. */
 export function createProgram() {
   const ids = idAllocator()
-  return /** @type {Program} */ ({
+  const program = {
     type: 'program',
     id: ids.next(),
     children: [{ type: 'tempo', id: ids.next(), bpm: 120 }],
     voice: { type: 'voice', id: ids.next(), mode: 'off', props: {} },
-    meta: { name: 'Untitled', displayNames: {}, colors: {}, tags: {}, pinned: [] }
-  })
+    meta: { name: 'Untitled', nextId: 0, displayNames: {}, colors: {}, tags: {}, pinned: [] }
+  }
+  program.meta.nextId = ids.counter
+  return /** @type {Program} */ (freezeInDev(program))
 }
 
 /** The Value a property holds at its manifest default (types that need a shape get one; the rest stay unset). */
@@ -74,7 +85,7 @@ export function defaultValue(/** @type {Prop} */ prop) {
 
 /**
  * A piece node with its defaults from the manifest. A property with no default (and no required shape) is left
- * out. The hidden automatic `orbit` property is never stored on a node: the orbit belongs to the track.
+ * out. A hidden property (the automatic `orbit`) is never stored on a node: the orbit belongs to the track.
  * @param {Manifest} manifest
  * @param {string} pieceId
  * @param {any} [ctx] a program (ids continue after its largest) or an id allocator
@@ -87,7 +98,7 @@ export function createPiece(manifest, pieceId, ctx) {
   /** @type {Record<string, Value>} */
   const props = {}
   for (const prop of piece.props) {
-    if (prop.name === 'orbit') continue
+    if (prop.hidden) continue
     const v = /** @type {Value | undefined} */ (defaultValue(prop))
     if (v !== undefined) props[prop.name] = v
   }
@@ -139,47 +150,61 @@ export function createTrack(manifest, { pieceId, displayName, program, ids }) {
 
 /**
  * Where a node sits. `track` is the track it belongs to (nested nodes too), `chain` the chain that holds it,
- * `owner` the piece property a nested chain hangs from (null for a track's own chain).
- * @typedef {{ node: any, role: string, track: TrackNode | null, chain: Chain | null, owner: { piece: PieceNode, prop: string } | null, index: number }} Found
+ * `owner` the piece property a nested chain hangs from (null for a track's own chain), and `kind` tells the three
+ * kinds of chain apart: 'track' (a track's own chain), 'layer' (a child of a container such as Layer) and
+ * 'pattern' (the expression inside a pattern property, e.g. Notes with Add and Subtract).
+ * For a chain, `kind` is its own kind; for a head or link, the kind of the chain that holds it.
+ * @typedef {{ node: any, role: string, kind: 'track' | 'layer' | 'pattern' | null, track: TrackNode | null, chain: Chain | null, owner: { piece: PieceNode, prop: string } | null, index: number }} Found
  */
 
-function* walkChain(chain, track, owner) {
-  yield { node: chain, role: 'chain', track, chain: null, owner, index: -1 }
-  yield { node: chain.head, role: 'head', track, chain, owner, index: -1 }
-  yield* walkNested(chain.head, track)
+function* walkChain(chain, track, owner, kind, manifest) {
+  yield { node: chain, role: 'chain', kind, track, chain: null, owner, index: -1 }
+  yield { node: chain.head, role: 'head', kind, track, chain, owner, index: -1 }
+  yield* walkNested(chain.head, track, owner, manifest)
   for (let i = 0; i < chain.links.length; i++) {
-    yield { node: chain.links[i], role: 'link', track, chain, owner, index: i }
-    yield* walkNested(chain.links[i], track)
+    yield { node: chain.links[i], role: 'link', kind, track, chain, owner, index: i }
+    yield* walkNested(chain.links[i], track, owner, manifest)
   }
 }
 
-function* walkNested(node, track) {
+function* walkNested(node, track, outerOwner, manifest) {
   if (node.type === 'piece') {
     for (const [prop, v] of Object.entries(node.props)) {
-      if (v && v.t === 'chain') yield* walkChain(v.chain, track, { piece: node, prop })
+      const owner = { piece: node, prop }
+      if (v && v.t === 'chains') for (const c of v.chains) yield* walkChain(c, track, owner, 'layer', manifest)
+      else if (v && v.t === 'chain') {
+        const type = manifest?.byId(node.piece)?.props.find((p) => p.name === prop)?.type
+        yield* walkChain(v.chain, track, owner, type === 'chain' ? 'layer' : 'pattern', manifest)
+      }
     }
   } else if (node.type === 'literal' && node.value && node.value.t === 'chain') {
-    yield* walkChain(node.value.chain, track, null)
+    yield* walkChain(node.value.chain, track, outerOwner, 'pattern', manifest)
   }
 }
 
-/** Every node of the program with its position, in tree order (the program itself first). @returns {Generator<Found>} */
-export function* walk(/** @type {Program} */ program) {
-  yield { node: program, role: 'program', track: null, chain: null, owner: null, index: -1 }
+/**
+ * Every node of the program with its position, in tree order (the program itself first). Pass the manifest so a
+ * nested chain in a `chain` property is told apart from a pattern chain.
+ * @returns {Generator<Found>}
+ */
+export function* walk(/** @type {Program} */ program, /** @type {Manifest} */ manifest = undefined) {
+  yield { node: program, role: 'program', kind: null, track: null, chain: null, owner: null, index: -1 }
   for (let i = 0; i < program.children.length; i++) {
     const s = /** @type {any} */ (program.children[i])
     const isTrack = s.type === 'track'
-    yield { node: s, role: isTrack ? 'track' : 'statement', track: isTrack ? s : null, chain: null, owner: null, index: i }
-    if (isTrack) yield* walkChain(s.chain, s, null)
+    yield { node: s, role: isTrack ? 'track' : 'statement', kind: null, track: isTrack ? s : null, chain: null, owner: null, index: i }
+    if (isTrack) yield* walkChain(s.chain, s, null, 'track', manifest)
   }
-  yield { node: program.voice, role: 'voice', track: null, chain: null, owner: null, index: -1 }
+  yield { node: program.voice, role: 'voice', kind: null, track: null, chain: null, owner: null, index: -1 }
 }
 
 /** @returns {Found | undefined} */
-export function findNode(/** @type {Program} */ program, /** @type {string} */ id) {
-  for (const f of walk(program)) if (f.node.id === id) return f
+export function findNode(/** @type {Program} */ program, /** @type {string} */ id, /** @type {Manifest} */ manifest = undefined) {
+  for (const f of walk(program, manifest)) if (f.node.id === id) return f
   return undefined
 }
+
+const chainsOf = (/** @type {any} */ v) => (v && v.t === 'chain' ? [v.chain] : v && v.t === 'chains' ? v.chains : [])
 
 /** Every id inside a node (including itself), nested chains too. */
 export function subtreeIds(/** @type {any} */ node) {
@@ -192,27 +217,26 @@ export function subtreeIds(/** @type {any} */ node) {
     else if (n.type === 'chain') {
       visit(n.head)
       n.links.forEach(visit)
-    } else if (n.type === 'piece') {
-      for (const v of Object.values(n.props)) if (v && /** @type {any} */ (v).t === 'chain') visit(/** @type {any} */ (v).chain)
-    } else if (n.type === 'literal' && n.value && n.value.t === 'chain') visit(n.value.chain)
+    } else if (n.type === 'piece') for (const v of Object.values(n.props)) chainsOf(v).forEach(visit)
+    else if (n.type === 'literal') chainsOf(n.value).forEach(visit)
   }
   visit(node)
   return out
 }
 
-/** A deep copy of a node with every id replaced by a fresh one. */
+/** A deep copy of a node (or a chain Value) with every id replaced by a fresh one. */
 export function cloneWithNewIds(/** @type {any} */ node, /** @type {{ next(): string }} */ ids) {
   const copy = structuredClone(node)
   const visit = (/** @type {any} */ n) => {
     if (!n || typeof n !== 'object') return
     if (typeof n.id === 'string') n.id = ids.next()
-    if (n.type === 'track') visit(n.chain)
+    if (n.t === 'chain' || n.t === 'chains') chainsOf(n).forEach(visit)
+    else if (n.type === 'track') visit(n.chain)
     else if (n.type === 'chain') {
       visit(n.head)
       n.links.forEach(visit)
-    } else if (n.type === 'piece') {
-      for (const v of Object.values(n.props)) if (v && /** @type {any} */ (v).t === 'chain') visit(/** @type {any} */ (v).chain)
-    } else if (n.type === 'literal' && n.value && n.value.t === 'chain') visit(n.value.chain)
+    } else if (n.type === 'piece') for (const v of Object.values(n.props)) chainsOf(v).forEach(visit)
+    else if (n.type === 'literal') chainsOf(n.value).forEach(visit)
   }
   visit(copy)
   return copy

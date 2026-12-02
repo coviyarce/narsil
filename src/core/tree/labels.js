@@ -30,7 +30,8 @@ export function deriveLabel(displayName) {
 
 /**
  * A label for the name that no other track uses: `kick`, then `kick2`, `kick3`... A reserved word counts as taken,
- * so `class` becomes `class2`.
+ * so `class` becomes `class2`. Trailing digits are
+ * dropped before the number is added (`kick2` taken -> `kick3`, never `kick22`).
  * @param {string} displayName
  * @param {Iterable<string>} taken labels already in use
  */
@@ -38,8 +39,9 @@ export function uniqueLabel(displayName, taken) {
   const used = new Set(taken)
   const base = deriveLabel(displayName)
   if (!used.has(base) && !RESERVED.has(base)) return base
+  const stem = base.replace(/[0-9]+$/, '') || base // kick2 -> kick, so the copy of kick2 is kick3
   for (let n = 2; ; n++) {
-    const candidate = `${base}${n}`
+    const candidate = `${stem}${n}`
     if (!used.has(candidate) && !RESERVED.has(candidate)) return candidate
   }
 }

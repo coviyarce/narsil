@@ -31,7 +31,7 @@ export function createHistory(initial, { limit = 200 } = {}) {
     /** Run a command. A refusal changes nothing and is returned as is. @param {(p: Program) => any} command */
     apply(command) {
       const result = command(current)
-      if (result.refused) return result
+      if (result.refused || result.noop) return result
       const key = result.coalesceKey ?? null
       if (key && key === open) {
         current = result.program // same knob, same step: keep the first inverse
@@ -44,8 +44,11 @@ export function createHistory(initial, { limit = 200 } = {}) {
       redoStack = []
       return result
     },
-    /** Close the open step: the next change to the same property starts a new one. */
+    /** Close the open step: the next change to the same property starts a new one. A step that ended equal to its
+    // start (a drag back to where it began) is dropped. */
     commit() {
+      // A drag that ends where it started leaves no step behind.
+      if (open && undoStack.length && JSON.stringify(undoStack[undoStack.length - 1]) === JSON.stringify(current)) undoStack.pop()
       open = null
     },
     /** @returns {Program | null} the program after undoing, or null when there is nothing to undo */

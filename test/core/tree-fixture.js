@@ -1,6 +1,9 @@
 // Fixture manifest for the tree tests: a handful of pieces shaped like the real ones (A2 to A4), built through
 // createManifest so they are validated against the seed. Not a test file (no .test. in the name).
 import { createManifest } from '../../src/core/manifest/index.js'
+import filter from '../../src/core/manifest/pieces/filter.js'
+import echo from '../../src/core/manifest/pieces/echo.js'
+import mixer from '../../src/core/manifest/pieces/mixer.js'
 
 const base = { icon: 'box', phase: '0.1', lifecycle: 'narsil', glossary: 'A fixture piece.', example: 's("bd")' }
 
@@ -39,27 +42,15 @@ export const fixturePieces = [
   {
     ...base, id: 'add', form: 'method', fn: 'add', kind: 'modulator', stage: 1, group: 'Notes', label: 'Add', placement: 'in-pattern', docs: '/learn/pattern-effects/#add',
     props: [{ name: 'amount', label: 'Amount', type: 'number', min: -24, max: 24, default: 0 }]
-  },
-  {
-    ...base, id: 'filter', form: 'group', kind: 'module', stage: 3, group: 'Shape the sound', label: 'Filter', placement: 'on-track',
-    props: [
-      num('cutoff', 'lpf', { label: 'Cutoff', min: 20, max: 20000, default: 20000, curve: 'log', live: true, primary: true }),
-      num('resonance', 'lpq', { label: 'Resonance', min: 0, max: 50, default: 0 })
-    ]
-  },
-  {
-    ...base, id: 'echo', form: 'group', kind: 'module', stage: 3, group: 'Shape the sound', label: 'Echo', placement: 'on-track',
-    props: [num('mix', 'delay', { label: 'Mix', min: 0, max: 1, default: 0.3, live: true, primary: true })]
-  },
-  {
-    ...base, id: 'mixer', form: 'group', kind: 'module', stage: 4, group: 'Mix', label: 'Mixer', placement: 'on-track',
-    props: [
-      num('level', 'gain', { label: 'Level', min: 0, max: 2, default: 1, primary: true }),
-      num('pan', 'pan', { label: 'Pan', min: 0, max: 1, default: 0.5 }),
-      { name: 'duck', label: 'Duck', method: 'duckorbit', type: 'trackref' },
-      num('orbit', 'orbit', { label: 'Orbit', hidden: true, min: 0, max: 16 })
-    ]
   }
 ]
 
-export const fixtureManifest = createManifest([{ source: 'fixture', pieces: fixturePieces }])
+export const fixtureManifest = createManifest([
+  { source: 'fixture', pieces: fixturePieces },
+  { source: 'pieces/filter.js', pieces: filter },
+  { source: 'pieces/echo.js', pieces: echo },
+  { source: 'pieces/mixer.js', pieces: mixer }
+])
+
+/** The Mixer's track-reference property (the duck target), looked up so no test hard-codes its name. */
+export const DUCK = fixtureManifest.byId('mixer').props.find((p) => p.type === 'trackref').name

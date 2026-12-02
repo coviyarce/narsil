@@ -21,11 +21,16 @@ export function validateProgram(program, manifest) {
 
   // Unique ids.
   const seen = new Set()
-  for (const f of walk(program)) {
+  for (const f of walk(program, manifest)) {
     if (typeof f.node.id !== 'string' || !f.node.id) bad('', 'a node has no id')
     else if (seen.has(f.node.id)) bad(f.node.id, `duplicate id '${f.node.id}'`)
     else seen.add(f.node.id)
   }
+
+  // The id counter is ahead of every id, so no id is ever reused.
+  let top = 0
+  for (const f of walk(program, manifest)) top = Math.max(top, Number(/^n(\d+)$/.exec(f.node.id)?.[1] ?? 0))
+  if (!(program.meta?.nextId > top)) bad('meta.nextId', `nextId ${program.meta?.nextId} must be above the highest id (n${top})`)
 
   // Statements: a Tempo first (when there is one), a Master last (when there is one).
   program.children.forEach((s, i) => {
@@ -72,7 +77,7 @@ export function validateProgram(program, manifest) {
   })
 
   // Pieces everywhere: known, props known, duck refs valid.
-  for (const f of walk(program)) {
+  for (const f of walk(program, manifest)) {
     const n = f.node
     if (n.type === 'piece') {
       const p = manifest.byId(n.piece)
@@ -80,7 +85,13 @@ export function validateProgram(program, manifest) {
         if (f.role !== 'head' && f.role !== 'link') bad(n.id, `unknown piece '${n.piece}'`)
         continue
       }
-      for (const key of Object.keys(n.props)) if (!p.props.some((pp) => pp.name === key)) bad(n.id, `${p.label} has no property '${key}'`)
+      if (f.role === 'link' && f.kind === 'pattern' && p.placement !== 'in-pattern') bad(n.id, `${p.label} cannot sit inside a pattern`)
+      if (f.role === 'link' && f.kind !== 'pattern' && p.placement === 'in-pattern') bad(n.id, `${p.label} belongs inside a pattern, not on a track`)
+      for (const key of Object.keys(n.props)) {
+        const def = p.props.find((pp) => pp.name === key)
+        if (!def) bad(n.id, `${p.label} has no property '${key}'`)
+        else if (def.hidden) bad(n.id, `${p.label}: hidden property '${key}' must not be stored (the track holds it)`)
+      }
     }
     if (n.type === 'piece' || n.type === 'master' || n.type === 'voice') {
       for (const [key, v] of Object.entries(n.props)) {
