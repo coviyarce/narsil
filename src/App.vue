@@ -113,8 +113,8 @@ const pieces = [
 
 const roadmap = [
   { id: 1, time: 'Dec 1', title: 'Plan', text: 'Reference video analysed, mega plan drafted and reviewed.', status: 'done' },
-  { id: 2, time: 'Phase 0', title: 'Spike', text: 'Strudel as a library inside Vue, scope tap, the mic inside the audio graph.', status: 'active' },
-  { id: 3, time: 'MVP', title: 'Builder', text: 'Palette, tree, inspector and generated code; trance template; mic picker.' },
+  { id: 2, time: 'Phase 0', title: 'Spike', text: 'Real Strudel inside Vue, live knobs, scope, voice channel, recording: done.', status: 'done' },
+  { id: 3, time: '0.1 jam', title: 'Builder', text: 'Palette, rack, tree, inspector and generated code; Perform; voice.', status: 'active' },
   { id: 4, time: 'v1', title: 'Round-trip', text: 'Edit the code by hand and watch the tree follow; piano roll; arrangement.' }
 ]
 </script>
@@ -211,7 +211,8 @@ const roadmap = [
     </section>
 
     <footer class="foot">
-      <p>Preview engine: a small Web Audio synth stands in until Strudel takes over in Phase 0. Built with the Covi-pi-1 Design system. Strudel is AGPL-3.0. Tailnet only.</p>
+      <p><a href="/spike/">Phase 0 spike: real Strudel, the voice channel, scope and recording →</a></p>
+      <p>This page still uses a small Web Audio stand-in; the spike above runs real Strudel. Built with the Covi-pi-1 Design system. Strudel is AGPL-3.0. Tailnet only.</p>
     </footer>
   </main>
 </template>
