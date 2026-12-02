@@ -20,7 +20,7 @@ export default [
         docs: '/reference/#s',
         type: 'rhythm',
         primary: true,
-        default: { bars: 1, token: 'bd', steps: [true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false] }
+        default: { t: 'rhythm', bars: 1, token: 'bd', steps: [true, false, false, false, true, false, false, false, true, false, false, false, true, false, false, false] }
       },
       {
         name: 'kit',
