@@ -42,6 +42,32 @@ describe('NsPalette', () => {
     expect(first).toContain('Drum')
   })
 
+  it('focusFilter(text) sets the filter, focuses its input and narrows the keys; focusFilter() keeps the text', async () => {
+    setup()
+    const input = () => wrapper.find('input[type="search"]')
+    await wrapper.vm.focusFilter('echo')
+    await settle()
+    expect(input().element.value).toBe('echo')
+    expect(document.activeElement).toBe(input().element)
+    expect(keyOf('Echo')).toBeTruthy()
+    expect(keyOf('909 kick')).toBeUndefined()
+    document.activeElement.blur()
+    await wrapper.vm.focusFilter()
+    expect(document.activeElement).toBe(input().element)
+    expect(input().element.value).toBe('echo')
+  })
+
+  it('the filter prop is v-model:filter: the parent sets it, and typing reports it', async () => {
+    setup()
+    await wrapper.setProps({ filter: 'hats' })
+    await settle()
+    expect(wrapper.find('input[type="search"]').element.value).toBe('hats')
+    expect(keyOf('Hats')).toBeTruthy()
+    expect(keyOf('Clap')).toBeUndefined()
+    await wrapper.find('input[type="search"]').setValue('clap')
+    expect(wrapper.emitted('update:filter')?.at(-1)).toEqual(['clap'])
+  })
+
   it('pressing a snippet auditions it on an empty project and leaves the program alone', async () => {
     const { store, engine } = setup()
     const before = store.program.value

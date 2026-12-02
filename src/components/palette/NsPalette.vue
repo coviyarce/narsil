@@ -104,7 +104,8 @@ const entries = computed(() => {
   return out
 })
 
-const query = ref('')
+/** The filter text (v-model:filter). Works with or without a parent that binds it. */
+const query = defineModel('filter', { type: String, default: '' })
 const matches = (e, q) => [e.label, e.fn, ...e.aliases].some((t) => t && t.toLowerCase().includes(q))
 const visible = computed(() => {
   const q = query.value.trim().toLowerCase()
@@ -251,7 +252,13 @@ async function openInfo() {
   popoverOpen.value = true
   await nextTick()
 }
-defineExpose({ openInfo })
+/** Put the focus in the filter, and set its text first when one is given (the shell's Add and the command palette). */
+async function focusFilter(text) {
+  if (typeof text === 'string') query.value = text
+  await nextTick()
+  root.value?.querySelector('input')?.focus()
+}
+defineExpose({ openInfo, focusFilter })
 </script>
 
 <template>
