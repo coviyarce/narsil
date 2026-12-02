@@ -1,6 +1,6 @@
 setcpm(120/4)
 
-lead: n("0 2 4 7").fast(slider(2, 0.25, 16))
+lead: n("0 2 4 7").scale('g:minor').fast(slider(2, 0.25, 16))
   .lpf(slider(800, 20, 20000)).lpenv(slider(3.5, -9, 9))
   .delay(slider(0.25, 0, 1))
   .room(slider(0.3, 0, 1))

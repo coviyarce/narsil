@@ -56,7 +56,9 @@ export class Build {
 
   /** Set a property of a track's piece. */
   set(label, pieceId, prop, value) {
-    this.p = run(this.p, setProp, { nodeId: this.piece(label, pieceId).id, prop, value })
+    const r = setProp(this.p, manifest, { nodeId: this.piece(label, pieceId).id, prop, value })
+    if (r.refused && r.refused !== 'Nothing changed.') throw new Error(`setProp refused: ${r.refused}`)
+    if (!r.refused) this.p = r.program // 'Nothing changed' when the value is already the default
     return this
   }
 
@@ -109,7 +111,6 @@ function trance() {
   const b = new Build().tempo(140)
 
   b.track('notes', 'acid')
-  b.set('acid', 'notes', 'key', name('a:minor'))
   b.pattern('acid', '<0 4 0 9 7>*16', [['subtract', '7'], ['add', '<7 [7 6] 5 [5 6]>']])
   b.add('acid', 'synth').set('acid', 'synth', 'wave', name('supersaw'))
   b.add('acid', 'filter')
@@ -119,14 +120,13 @@ function trance() {
     .set('acid', 'filter', 'filterDecay', num(0.12))
     .set('acid', 'filter', 'filterSustain', num(0.2))
   b.add('acid', 'echo').set('acid', 'echo', 'mix', live(0.63, 0, 1)).set('acid', 'echo', 'feedback', num(0.6))
-  b.add('acid', 'drive').set('acid', 'drive', 'amount', num(2)).set('acid', 'drive', 'level', num(0.7)).set('acid', 'drive', 'type', name('diode'))
+  b.add('acid', 'drive').set('acid', 'drive', 'level', num(0.7)).set('acid', 'drive', 'type', name('diode'))
 
   b.track('drum', 'kick')
   b.set('kick', 'drum', 'rhythm', rhythm('bd', [0, 4, 8, 12])).set('kick', 'drum', 'kit', name('RolandTR909'))
   b.set('kick', 'mixer', 'duckTarget', { t: 'track', ref: b.get('acid').id }).set('kick', 'mixer', 'duckDepth', num(0.8))
 
   b.track('notes', 'bass')
-  b.set('bass', 'notes', 'key', name('a:minor'))
   b.pattern('bass', '-14', [['add', '<7 [7 6] 5 [<5 -2> 6]>']])
   b.add('bass', 'resample')
   b.add('bass', 'synth').set('bass', 'synth', 'wave', name('supersaw'))

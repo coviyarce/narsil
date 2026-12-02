@@ -11,7 +11,7 @@ export default [
     label: 'Drive',
     icon: 'flame',
     props: [
-      { name: 'amount', label: 'Amount', method: 'distort', type: 'number', min: 0, max: 10, step: 0.1, default: 1, live: true },
+      { name: 'amount', label: 'Amount', method: 'distort', type: 'number', min: 0, max: 10, step: 0.1, default: 1, live: true, primary: true },
       { name: 'level', label: 'Level', method: 'distortvol', type: 'number', min: 0, max: 2, step: 0.01, default: 1 },
       {
         name: 'type',

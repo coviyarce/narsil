@@ -6,5 +6,5 @@ _kick: s("bd bd bd bd")
 Ssnare: s("~ sd ~ sd")
   .gain(1).orbit(2)
 
-lead: n("0 2 4 7")
+lead: n("0 2 4 7").scale('g:minor')
   .gain(1).orbit(3)

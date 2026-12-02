@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { print, compressBar, rhythmText, fmt } from '../../src/core/print/index.js'
+import { print, compressBar, rhythmText, fmt, roundToStep } from '../../src/core/print/index.js'
 import { createManifest } from '../../src/core/manifest/index.js'
-import { createProgram, tracksOf, isValidLabel } from '../../src/core/tree/index.js'
+import { createProgram, tracksOf, isValidLabel, setProp } from '../../src/core/tree/index.js'
 import seed from '../../src/core/manifest/seed.json'
 import { goldens, manifest, Build, rhythm, num, name, live, mini } from '../golden/programs.js'
 
@@ -34,11 +34,11 @@ describe('the trance template (PLAN 3.6)', () => {
   })
 
   it('prints the acid track as the plan shows it', () => {
-    expect(code).toContain(`acid: n("<0 4 0 9 7>*16".sub("7").add("<7 [7 6] 5 [5 6]>")).scale('a:minor')`)
+    expect(code).toContain(`acid: n("<0 4 0 9 7>*16".sub("7").add("<7 [7 6] 5 [5 6]>")).scale('g:minor')`)
     expect(code).toContain(`  .s('supersaw')`)
     expect(code).toContain(`  .lpf(100).lpq(2).lpenv(slider(7.4, 0, 9)).lpdecay(0.12).lpsustain(0.2)`)
     expect(code).toContain(`  .delay(slider(0.63, 0, 1)).delayfeedback(0.6)`)
-    expect(code).toContain(`  .distort(2).distortvol(0.7).distorttype('diode')`)
+    expect(code).toContain(`  .distort(1).distortvol(0.7).distorttype('diode')`)
   })
 
   it('prints the kick, ducking the acid track, and the muted riser', () => {
@@ -113,7 +113,7 @@ describe('invariants (PLAN 3.6)', () => {
   it('8: head and transforms on the first line, one indented line per module', () => {
     const bass = code.split('\n\n').find((s) => s.startsWith('bass:'))
     const [first, ...rest] = bass.split('\n')
-    expect(first).toBe(`bass: n("-14".add("<7 [7 6] 5 [<5 -2> 6]>")).scale('a:minor').segment(16)`)
+    expect(first).toBe(`bass: n("-14".add("<7 [7 6] 5 [<5 -2> 6]>")).scale('g:minor').segment(16)`)
     expect(rest.length).toBeGreaterThanOrEqual(3)
     for (const line of rest) expect(line).toMatch(/^ {2}\./)
   })
@@ -154,7 +154,8 @@ describe('rhythm strings (invariant 7)', () => {
 describe('values', () => {
   it('prints numbers in their shortest exact form, with a leading zero', () => {
     expect([fmt(0.5), fmt(7), fmt(-14), fmt(0.12), fmt(1e-7), fmt(-0), fmt(20000), fmt(2.25)]).toEqual(['0.5', '7', '-14', '0.12', '1e-7', '0', '20000', '2.25'])
-    expect(fmt(Infinity)).toBe('0')
+    expect(() => fmt(Infinity)).toThrow(/finite/)
+    expect(() => fmt(NaN)).toThrow(/finite/)
   })
 
   it('prints a live value as slider(v, min, max) and keeps it for knobs that are not flagged live', () => {
@@ -180,15 +181,78 @@ describe('values', () => {
     expect(print(b.p, manifest).code).toContain('.lpq(slider(1, 0, 50))')
   })
 
-  it('escapes quotes inside strings', () => {
+  it('escapes a single quote in a name; setProp refuses what cannot be printed safely', () => {
     const b = new Build()
     b.track('drum', 'kick')
     b.set('kick', 'drum', 'kit', name("O'Brien"))
     expect(print(b.p, manifest).code).toContain(`.bank('O\\'Brien')`)
     const n = new Build()
     n.track('notes', 'lead')
-    n.set('lead', 'notes', 'notes', mini('c "d" e'))
-    expect(print(n.p, manifest).code).toContain('n("c \\"d\\" e")')
+    const host = n.piece('lead', 'notes').id
+    for (const src of ['c "d" e', 'a\\b', 'a\nb']) {
+      expect(setProp(n.p, manifest, { nodeId: host, prop: 'notes', value: mini(src) }).refused).toMatch(/cannot contain/)
+    }
+    expect(setProp(b.p, manifest, { nodeId: b.piece('kick', 'drum').id, prop: 'kit', value: name('a\nb') }).refused).toMatch(/line break/)
+  })
+
+  it('a raw value that is one double-quoted literal is a pattern leaf, so it highlights', () => {
+    const b = new Build()
+    b.track('drum', 'kick')
+    b.set('kick', 'drum', 'rhythm', { t: 'raw', src: '"bd*2 sd"' })
+    const { code, spans } = print(b.p, manifest)
+    expect(spans.some((s) => s.kind === 'pattern' && code.slice(s.from, s.to) === '"bd*2 sd"')).toBe(true)
+    b.set('kick', 'drum', 'rhythm', { t: 'raw', src: 'cat("bd", "sd")' })
+    const p2 = print(b.p, manifest)
+    expect(p2.spans.some((s) => s.kind === 'pattern')).toBe(false)
+  })
+
+  it('rounds numbers to the property step and refuses to print NaN', () => {
+    const b = new Build()
+    b.track('drum', 'kick')
+    b.add('kick', 'echo')
+    b.p = { ...b.p, children: b.p.children.map((s) => (s.type === 'track' ? { ...s, chain: { ...s.chain, links: s.chain.links.map((l) => (l.piece === 'echo' ? { ...l, props: { ...l.props, mix: { t: 'num', v: 0.1 + 0.2 } } } : l)) } } : s)) }
+    expect(print(b.p, manifest).code).toContain('.delay(0.3)')
+    expect(roundToStep(0.30000000000000004, 0.01)).toBe(0.3)
+    expect(roundToStep(7.4, 1)).toBe(7)
+    expect(roundToStep(1.23456, undefined)).toBe(1.23456)
+    b.p = { ...b.p, children: b.p.children.map((s) => (s.type === 'track' ? { ...s, orbit: NaN } : s)) }
+    expect(() => print(b.p, manifest)).toThrow(/finite/)
+  })
+
+  it('each module added at its defaults is audible', () => {
+    for (const piece of manifest.byKind('module').filter((p) => p.id !== 'mixer')) {
+      const b = new Build()
+      b.track('drum', 'kick')
+      b.add('kick', piece.id)
+      const text = print(b.p, manifest).code
+      const primary = piece.props.find((p) => p.primary)
+      expect(primary, `${piece.id} has a primary property`).toBeDefined()
+      expect(text, piece.id).toContain(`.${primary.method}(`)
+    }
+    const d = new Build()
+    d.track('drum', 'kick')
+    d.add('kick', 'drive')
+    expect(print(d.p, manifest).code).toContain('.distort(')
+    const n = new Build()
+    n.track('notes', 'lead')
+    expect(print(n.p, manifest).code).toContain('.scale(')
+  })
+
+  it('two tracks named Kick are kick and kick2', () => {
+    const b = new Build()
+    b.track('drum', 'Kick')
+    b.track('drum', 'Kick')
+    const code = print(b.p, manifest).code
+    expect(code).toMatch(/^kick: /m)
+    expect(code).toMatch(/^kick2: /m)
+  })
+
+  it('prints Master properties in manifest order when a Master piece exists, documented names otherwise', () => {
+    const p = createProgram()
+    const q = { ...p, children: [...p.children, { type: 'master', id: 'n50', props: { djf: { t: 'num', v: 0.4 } } }] }
+    expect(print(q, manifest).code).toContain('all(x => x.djf(0.4))')
+    const bad = { ...p, children: [...p.children, { type: 'master', id: 'n51', props: { notAStrudelName: { t: 'num', v: 1 } } }] }
+    expect(() => print(bad, manifest)).toThrow(/documented/)
   })
 
   it('prints a raw value and a raw statement verbatim', () => {

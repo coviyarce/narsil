@@ -336,6 +336,11 @@ export function setProp(program, manifest, req) {
   if (def && !(VALUE_SHAPES[def.type] ?? []).includes(value.t)) return refuse(`${def.label} does not take a value of that kind.`)
   if (!def && !isNumberValue(value)) return refuse('That property takes a number.')
 
+  if (value.t === 'mini' && (typeof value.src !== 'string' || /["\\\n\r]/.test(value.src))) {
+    return refuse('A pattern cannot contain a double quote, a backslash or a line break.')
+  }
+  if (value.t === 'name' && (typeof value.v !== 'string' || /[\n\r]/.test(value.v))) return refuse('A name cannot contain a line break.')
+
   if (value.t === 'num') {
     if (!Number.isFinite(value.v)) return refuse(`${def?.label ?? 'That property'} needs a number.`)
     let v = value.v

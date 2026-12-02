@@ -16,6 +16,7 @@
 // outermost one of them is the property's whole range. For a live value the first number leaf is the value itself
 // (the slider id is slider_<its from>); the range minimum and maximum follow it.
 
+import seed from '../manifest/seed.json'
 import { defaultValue, tracksOf } from '../tree/nodes.js'
 import { rhythmText } from './rhythm.js'
 import { Writer } from './writer.js'
@@ -35,10 +36,26 @@ const STATE_PREFIX = { on: '', mute: '_', solo: 'S' }
 
 /** Shortest exact decimal text of a number: 0.5, 7, -14, 0.12. */
 export function fmt(/** @type {number} */ v) {
-  if (!Number.isFinite(v)) return '0'
+  if (!Number.isFinite(v)) {
+    // @ts-ignore Vite's flag; undefined outside Vite
+    if (import.meta.env?.DEV) throw new Error(`Cannot print ${v}: a number must be finite`)
+    return '0'
+  }
   return Object.is(v, -0) ? '0' : String(v)
 }
 
+/** Round to the decimals of a property's step, so 0.1 + 0.2 prints 0.3 and not 0.30000000000000004. */
+export function roundToStep(/** @type {number} */ v, /** @type {number | undefined} */ step) {
+  if (!Number.isFinite(v) || !step || !Number.isFinite(step)) return v
+  const m = /^(?:\d*\.(\d+))?(?:e-(\d+))?$/i.exec(String(step))
+  const decimals = Math.min(12, (m?.[1]?.length ?? 0) + Number(m?.[2] ?? 0))
+  return Number(v.toFixed(decimals))
+}
+
+/** A single double-quoted string literal: Strudel highlights it as a pattern. */
+const QUOTED = /^"(?:[^"\\\n]|\\.)*"$/
+
+/** Rhythm tokens are the app's own text; mini values are validated by setProp and printed as they are. */
 const escDouble = (/** @type {string} */ s) => s.replace(/\\/g, '\\\\').replace(/"/g, '\\"')
 const escSingle = (/** @type {string} */ s) => s.replace(/\\/g, '\\\\').replace(/'/g, "\\'")
 
@@ -47,7 +64,7 @@ function equalsDefault(/** @type {Value} */ value, /** @type {Prop} */ prop) {
   const d = prop.default
   if (d === undefined || d === null) return false
   switch (value.t) {
-    case 'num': return typeof d === 'number' && d === value.v
+    case 'num': return typeof d === 'number' && d === roundToStep(value.v, prop.step)
     case 'name': return typeof d !== 'object' && String(d) === value.v
     case 'mini': return typeof d !== 'object' && String(d) === value.src
     default: return false
@@ -113,6 +130,28 @@ function printVoice(/** @type {Writer} */ w, /** @type {any} */ voice) {
   w.leaf(text, 'comment', voice.id)
 }
 
+const DOCUMENTED = new Set(seed.entries.filter((e) => e.documented).map((e) => e.name))
+
+/**
+ * The Master's properties in order: the manifest's Master piece orders them when there is one; otherwise every key
+ * must be a documented Strudel name (djf), so a stray key can never print an invented method.
+ */
+function masterEntries(/** @type {Manifest} */ manifest, /** @type {any} */ m) {
+  const entries = Object.entries(m.props)
+  const piece = manifest.byId('master')
+  if (piece) {
+    const order = piece.props.map((p) => p.name)
+    const at = (/** @type {string} */ k) => (order.includes(k) ? order.indexOf(k) : order.length)
+    return entries.sort((a, b) => at(a[0]) - at(b[0]))
+  }
+  return entries.filter(([k]) => {
+    if (DOCUMENTED.has(k)) return true
+    // @ts-ignore Vite's flag; undefined outside Vite
+    if (import.meta.env?.DEV) throw new Error(`Master property '${k}' is not a documented Strudel name`)
+    return false
+  })
+}
+
 function printMaster(/** @type {any} */ ctx, /** @type {any} */ m) {
   const { w } = ctx
   w.wrap(m.id, 'function', undefined, () => {
@@ -123,7 +162,7 @@ function printMaster(/** @type {any} */ ctx, /** @type {any} */ m) {
     w.leaf('=>', 'punctuation', m.id)
     w.raw(' ')
     w.leaf('x', 'function', m.id)
-    for (const [name, value] of Object.entries(m.props)) {
+    for (const [name, value] of masterEntries(ctx.manifest, m)) {
       w.wrap(m.id, 'function', name, () => {
         w.leaf('.', 'punctuation', m.id, name)
         w.leaf(name, 'function', m.id, name)
@@ -226,7 +265,7 @@ function printCall(/** @type {any} */ ctx, /** @type {Piece} */ piece, /** @type
         w.raw(' ')
       }
       first = false
-      w.wrap(node.id, 'function', prop.name, () => printValue(ctx, value, node.id, prop.name, indent, track))
+      w.wrap(node.id, 'function', prop.name, () => printValue(ctx, value, node.id, prop.name, indent, track, prop.step))
     }
     w.leaf(')', 'punctuation', node.id)
   })
@@ -268,7 +307,7 @@ function printModule(/** @type {any} */ ctx, /** @type {Piece} */ piece, /** @ty
         if (!bare) w.leaf('.', 'punctuation', node.id, prop.name)
         w.leaf(/** @type {string} */ (prop.method), 'function', node.id, prop.name)
         w.leaf('(', 'punctuation', node.id, prop.name)
-        printValue(ctx, value, node.id, prop.name, indent, track)
+        printValue(ctx, value, node.id, prop.name, indent, track, prop.step)
         w.leaf(')', 'punctuation', node.id, prop.name)
       })
     })
@@ -278,16 +317,16 @@ function printModule(/** @type {any} */ ctx, /** @type {Piece} */ piece, /** @ty
 // ---------------------------------------------------------------- values
 
 /** Print one value. `nodeId` and `prop` own the leaves (a nested chain brings its own nodes). */
-function printValue(/** @type {any} */ ctx, /** @type {Value} */ value, /** @type {string} */ nodeId, /** @type {string | undefined} */ prop, /** @type {string} */ indent, /** @type {TrackNode | null} */ track) {
+function printValue(/** @type {any} */ ctx, /** @type {Value} */ value, /** @type {string} */ nodeId, /** @type {string | undefined} */ prop, /** @type {string} */ indent, /** @type {TrackNode | null} */ track, /** @type {number | undefined} */ step = undefined) {
   const { w } = ctx
   switch (value.t) {
     case 'num':
-      w.leaf(fmt(value.v), 'number', nodeId, prop)
+      w.leaf(fmt(roundToStep(value.v, step)), 'number', nodeId, prop)
       break
     case 'live':
       w.leaf('slider', 'function', nodeId, prop)
       w.leaf('(', 'punctuation', nodeId, prop)
-      w.leaf(fmt(value.v), 'number', nodeId, prop)
+      w.leaf(fmt(roundToStep(value.v, step)), 'number', nodeId, prop)
       w.leaf(',', 'punctuation', nodeId, prop)
       w.raw(' ')
       w.leaf(fmt(value.min), 'number', nodeId, prop)
@@ -300,7 +339,7 @@ function printValue(/** @type {any} */ ctx, /** @type {Value} */ value, /** @typ
       w.leaf(`'${escSingle(value.v)}'`, 'name', nodeId, prop)
       break
     case 'mini':
-      w.leaf(`"${escDouble(value.src)}"`, 'pattern', nodeId, prop)
+      w.leaf(`"${value.src}"`, 'pattern', nodeId, prop)
       break
     case 'rhythm':
       w.leaf(`"${escDouble(rhythmText(value))}"`, 'pattern', nodeId, prop)
@@ -326,7 +365,7 @@ function printValue(/** @type {any} */ ctx, /** @type {Value} */ value, /** @typ
       w.raw(indent)
       break
     case 'raw':
-      w.leaf(value.src, 'function', nodeId, prop)
+      w.leaf(value.src, QUOTED.test(value.src) ? 'pattern' : 'function', nodeId, prop)
       break
   }
 }
