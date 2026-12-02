@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import NsInspector from '../../src/components/inspector/NsInspector.vue'
 import manifest from '../../src/core/manifest/index.js'
-import { posToValue } from '../../src/components/props/curve.js'
+import { knobStep, posToValue } from '../../src/components/props/curve.js'
 
 let wrapper
 afterEach(() => wrapper?.unmount())
@@ -91,7 +91,19 @@ describe('NsInspector', () => {
     const range = { min: 20, max: 20000, step: 1, curve: 'log' }
     const up = store.calls.filter((c) => c[0] === 'dispatch').at(-1)
     expect(up[2].value.v).toBeGreaterThan(800)
-    expect(up[2].value.v).toBe(posToValue(Math.round(valueToPosOf(800)) + 1, range))
+    expect(up[2].value.v).toBeLessThanOrEqual(posToValue(Math.round(valueToPosOf(800)) + 2 * knobStep(range), range)) // the knob snaps to its step grid
+  })
+
+  it('one Arrow key moves a fine-step number by a property step, PageUp by about ten (Envelope 0..9 step 0.1)', async () => {
+    const store = setup('filter', { envelope: { t: 'num', v: 3 } })
+    const last = () => store.calls.filter((c) => c[0] === 'dispatch').at(-1)[2].value.v
+    await knob('envelope').trigger('keydown', { key: 'ArrowUp' })
+    expect(last()).toBeCloseTo(3.1, 5)
+    await knob('envelope').trigger('keydown', { key: 'ArrowDown' })
+    expect(last()).toBeCloseTo(2.9, 5)
+    await knob('envelope').trigger('keydown', { key: 'PageUp' })
+    expect(last()).toBeGreaterThanOrEqual(3.9)
+    expect(last()).toBeLessThanOrEqual(4.3)
   })
 
   it('keeps a live value live when the knob moves', async () => {

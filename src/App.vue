@@ -2,9 +2,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 'vue'
 import {
   CpTopBar, CpChassis, CpDisplay, CpStereoMeter, CpSequencer, CpTransport, CpKnob, CpStatusLight,
-  CpCard, CpTimeline, CpButton, CpSelect, CpSwitch, CpInlineMessage, CpTag
+  CpCard, CpTimeline, CpButton, CpSelect, CpSwitch, CpInlineMessage, CpTag, CpLink
 } from '@coviyarce/covi-pi-1-design'
-import { Mic, Boxes, GitBranch, SlidersHorizontal, MonitorDot } from 'lucide-vue-next'
+import { ArrowRight, Mic, Boxes, GitBranch, SlidersHorizontal, MonitorDot } from 'lucide-vue-next'
 import CodeOled from './components/CodeOled.vue'
 import { TRACKS, generate } from './codegen.js'
 import { createEngine, STEPS } from './audio/engine.js'
@@ -104,6 +104,9 @@ onBeforeUnmount(() => {
 
 const hz = computed(() => Math.round(200 + state.cutoff * state.cutoff * 0.9))
 
+/** The integrated app, next to this page (the base path is '/' on narsil.covilabs.com). */
+const appHref = `${import.meta.env.BASE_URL}app/`
+
 const pieces = [
   { icon: Boxes, title: 'Palette', eyebrow: '01', text: 'Every Strudel function becomes a piece: sounds, patterns, transforms, effects. Drag one in, like a button onto a Swing form.', tags: ['s()', 'n()', 'every', 'jux', 'lpf', 'room'] },
   { icon: GitBranch, title: 'Tree', eyebrow: '02', text: 'Pieces nest into a tree: a track is a sound, then a pattern, then transforms, then effects. Stack tracks, arrange sections.', tags: ['stack', 'cat', 'arrange'] },
@@ -114,7 +117,7 @@ const pieces = [
 const roadmap = [
   { id: 1, time: 'Dec 1', title: 'Plan', text: 'Reference video analysed, mega plan drafted and reviewed.', status: 'done' },
   { id: 2, time: 'Phase 0', title: 'Spike', text: 'Real Strudel inside Vue, live knobs, scope, voice channel, recording: done.', status: 'done' },
-  { id: 3, time: '0.1 jam', title: 'Builder', text: 'Palette, rack, tree, inspector and generated code; Perform; voice.', status: 'active' },
+  { id: 3, time: '0.1 jam', title: 'Playable', text: 'Palette, rack, tree, inspector and generated code, Perform and voice, together in one app.', status: 'active' },
   { id: 4, time: 'v1', title: 'Round-trip', text: 'Edit the code by hand and watch the tree follow; piano roll; arrangement.' }
 ]
 </script>
@@ -134,6 +137,9 @@ const roadmap = [
         Narsil turns Strudel into a workstation: pick pieces from a palette, nest them into a tree, shape them with
         knobs and keys, and watch the code appear on the black screen. The blade is being reforged; this page is a
         working sketch. Press play, flip steps, turn knobs.
+      </p>
+      <p class="intro__cta">
+        <CpButton variant="primary" size="lg" :href="appHref" :icon-end="ArrowRight">Open Narsil</CpButton>
       </p>
     </header>
 
@@ -208,6 +214,7 @@ const roadmap = [
     <section class="block" aria-labelledby="road">
       <h2 id="road" class="block__title">Forge log</h2>
       <CpTimeline :items="roadmap" orientation="horizontal" label="Narsil roadmap" pending="Andúril" pending-label="Coming" />
+      <p class="forge__try">Try it: <CpLink :href="appHref">/app/</CpLink></p>
     </section>
 
     <footer class="foot">

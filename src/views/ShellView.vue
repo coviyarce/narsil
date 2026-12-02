@@ -23,7 +23,8 @@ const { store, engine, manifest, print } = props.app
 const outer = ref(66) // left and centre columns | OLED column (about 34 percent)
 const inner = ref(26) // Tree and Palette (about 230 px at 1366) | Rack and Inspector
 const left = ref(50)
-const centre = ref(60)
+// Rack (top) | Inspector (bottom). On a short screen (up to 900 px) the Inspector gets 60 percent: its knobs need the room.
+const centre = ref(typeof innerHeight === 'number' && innerHeight <= 900 ? 40 : 55)
 const recording = ref(false)
 
 const program = computed(() => store.program.value)
@@ -69,16 +70,13 @@ async function onAdd(event) {
   const id = event?.rowId ?? event?.trackId ?? null
   store.select(id && findNode(program.value, id, manifest) ? id : null)
   await nextTick()
-  palette.value?.querySelector('input')?.focus()
+  palette.value?.focusFilter()
 }
 
 /** The command palette's "Add <piece>": the Palette's filter finds it. */
 async function onPalette(pieceId) {
   await onAdd({ rowId: store.state.selection.nodeId })
-  const input = palette.value?.querySelector('input')
-  if (!input) return
-  input.value = manifest.byId(pieceId)?.label ?? ''
-  input.dispatchEvent(new Event('input', { bubbles: true }))
+  await palette.value?.focusFilter(manifest.byId(pieceId)?.label ?? '')
 }
 
 // ---------------------------------------------------------------- global undo and redo
@@ -130,9 +128,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
                   </div>
                 </template>
                 <template #second>
-                  <div ref="palette" class="ns-pane">
+                  <div class="ns-pane">
                     <h2 class="ns-pane__title">Palette</h2>
-                    <NsPalette :store="store" :manifest="manifest" :engine="engine" />
+                    <NsPalette ref="palette" :store="store" :manifest="manifest" :engine="engine" />
                   </div>
                 </template>
               </CpSplitter>

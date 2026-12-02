@@ -53,3 +53,16 @@ export function formatValue(value, /** @type {Range} */ r) {
   const text = Number(value).toFixed(decimals(r.step))
   return r.unit ? `${text} ${r.unit}` : text
 }
+
+/**
+ * The knob's keyboard step in positions (CpKnob moves by it on an arrow, by ten of it on PageUp/PageDown). One step
+ * must move the real value by at least one property step, or snapping puts it back and the key does nothing
+ * (Envelope 0..9 step 0.1 is 11.1 positions per step). Linear: the step's share of the span. Log: the step's width
+ * at the bottom of the range, where a step is widest in positions. Never below 1 position.
+ */
+export function knobStep(/** @type {Range} */ r) {
+  const step = r.step
+  if (!finite(step) || step <= 0 || !(r.max > r.min)) return 1
+  const span = effectiveCurve(r) === 'log' ? Math.log((r.min + step) / r.min) / Math.log(r.max / r.min) : step / (r.max - r.min)
+  return Math.max(1, Math.ceil(POSITIONS * span - 1e-9))
+}

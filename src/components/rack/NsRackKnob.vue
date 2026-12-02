@@ -4,7 +4,7 @@
 // the store, which writes the slider without evaluating.
 import { computed } from 'vue'
 import { CpKnob } from '@coviyarce/covi-pi-1-design'
-import { POSITIONS, formatValue, posToValue, valueToPos } from '../props/curve.js'
+import { POSITIONS, formatValue, knobStep, posToValue, valueToPos } from '../props/curve.js'
 import { useKnobDrag } from './drag.js'
 
 const props = defineProps({
@@ -45,7 +45,7 @@ function onKnob(p) {
       :model-value="pos"
       :min="0"
       :max="POSITIONS"
-      :step="10"
+      :step="knobStep(range)"
       :label="label"
       size="sm"
       :format="format"

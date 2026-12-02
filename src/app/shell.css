@@ -8,7 +8,10 @@ body { margin: 0; }
   clip-path: inset(50%); white-space: nowrap; border: 0;
 }
 
-.ns-shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; min-width: 1024px; background: var(--cp-page); }
+.ns-shell { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; height: 100dvh; min-width: 1024px; background: var(--cp-page); position: relative; overflow: hidden; }
+/* The page never scrolls: every pane scrolls inside itself. Panes are positioned so a visually hidden element inside
+   one is clipped by it, instead of stretching the document (a tall Tree pane made the page 1.9x as high). */
+.ns-main .cp-splitter__pane { position: relative; }
 .ns-main { min-height: 0; padding: var(--cp-space-2) var(--cp-space-2) 0; }
 .ns-main:focus { outline: none; }
 
@@ -27,7 +30,8 @@ body { margin: 0; }
 .ns-oled { display: grid; gap: var(--cp-space-3); align-content: start; }
 
 .ns-perform { margin: var(--cp-space-2); }
-.ns-perform__row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--cp-space-4) var(--cp-space-6); }
+.ns-perform__row { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--cp-space-3) var(--cp-space-5); overflow-x: auto; }
+.ns-perform__row > * { flex: 0 0 auto; }
 .ns-perform__title { margin: 0; font-family: var(--cp-font-mono); font-size: 12px; font-weight: 500; letter-spacing: 0.14em; text-transform: uppercase; color: var(--cp-ink); }
 .ns-perform__group { display: flex; align-items: center; gap: var(--cp-space-3); }
 .ns-perform__pins { display: flex; align-items: center; gap: var(--cp-space-4); }
@@ -41,3 +45,18 @@ body { margin: 0; }
 
 /* A pane that only holds another splitter has no padding or surface of its own, so the grooves do not double. */
 .ns-main .cp-splitter__pane:has(> .cp-splitter) { padding: 0; background: none; box-shadow: none; overflow: hidden; }
+
+/* Short screens (1366x768 up to 1440x900): the Perform bar is one compact row, with smaller keys and knobs; the
+   Inspector's knobs shrink too, so a knob row fits in the Inspector's default pane. */
+@media (max-height: 900px) {
+  .ns-perform { --cp-unit: 52px; margin-block: var(--cp-space-1); }
+  .ns-perform.cp-chassis { gap: 0; padding-block: var(--cp-space-2) var(--cp-space-3); }
+  .ns-perform .cp-knob, .ns-inspector .cp-knob { --cp-knob-size: 32px; gap: 2px; }
+  .ns-perform .cp-encoder { --cp-knob-size: 40px; }
+  .ns-perform .cp-knob__housing, .ns-inspector .cp-knob__housing { width: calc(var(--cp-knob-size) + 14px); height: calc(var(--cp-knob-size) + 14px); }
+  .ns-perform .cp-transport__bar { grid-template-columns: repeat(5, 60px); }
+  .ns-perform .cp-transport { gap: var(--cp-space-1); }
+  .ns-perform__row { gap: var(--cp-space-2) var(--cp-space-4); }
+  .ns-perform__status { margin: 0; min-height: 0; }
+  .ns-perform__empty { max-width: 16ch; font-size: 0.8rem; }
+}

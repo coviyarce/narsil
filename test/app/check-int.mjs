@@ -60,6 +60,35 @@ for (const scheme of ['light', 'dark']) {
   console.log('display:', JSON.stringify((await page.textContent('.ns-screen')).slice(0, 120)))
   check(`${scheme}: shows the trance template`, ['acid:', 'kick:', 'bass:', 'hats:', '_riser:'].every((p) => first.some((l) => l.startsWith(p))) && /140\s*BPM/.test(await page.textContent('.ns-screen')), first.filter((l) => /^_?\w+:/.test(l)).map((l) => l.split(/[( ]/)[0]).join(' '))
   check(`${scheme}: the key reads G min on the screen`, (await page.textContent('.ns-screen')).includes('G min'))
+  // long lines wrap with a hanging indent, never cut off, and copy as the same text
+  const wrap = await page.evaluate(() => {
+    const scroll = document.querySelector('.ns-code__scroll')
+    const pre = document.querySelector('.ns-code__pre')
+    const line = pre.querySelector('.ns-code__line')
+    const tok = line.querySelector('.ns-code__tok')
+    const saved = tok.textContent
+    const lh = parseFloat(getComputedStyle(line).lineHeight)
+    const rows = (el) => Math.round(el.getBoundingClientRect().height / lh)
+    tok.textContent = saved + ` .note("${'0 4 7 9 '.repeat(40)}").s("supersaw")`
+    const rowsLong = rows(line)
+    const r = document.createRange()
+    r.selectNodeContents(tok)
+    const xs = [...r.getClientRects()].map((q) => Math.round(q.left))
+    const left = line.getBoundingClientRect().left
+    const indent = Math.max(...xs) - left
+    const ch = parseFloat(getComputedStyle(line).fontSize) * 0.6
+    const noHScroll = scroll.scrollWidth <= scroll.clientWidth + 1
+    const sel = getSelection()
+    sel.selectAllChildren(pre)
+    const copied = sel.toString()
+    sel.removeAllRanges()
+    const mark = getComputedStyle(line, '::before').content
+    tok.textContent = saved
+    return { rowsLong, indent, ch, noHScroll, doubled: /\n\n/.test(copied) && !/\n\n/.test(pre.textContent), mark }
+  })
+  check(`${scheme}: a long line wraps onto more rows`, wrap.rowsLong > 1, `${wrap.rowsLong} rows`)
+  check(`${scheme}: continuation rows hang 4 ch in, no sideways scroll`, wrap.indent >= wrap.ch * 3 && wrap.noHScroll, `indent ${wrap.indent}px, ch ${wrap.ch.toFixed(1)}px`)
+  check(`${scheme}: copying the code gives no extra blank lines, the continuation mark is not text`, !wrap.doubled && wrap.mark === '""', `mark content ${wrap.mark}`)
   await axe('stopped, nothing selected')
 
   // 2. Play
@@ -77,6 +106,19 @@ for (const scheme of ['light', 'dark']) {
     return best
   })
   check(`${scheme}: the screen shows playing marks`, marks > 0, `${marks} marks at best`)
+  // gain staging: ~6 dB of headroom, the trance template must not clip the master
+  const peakNow = await page.evaluate(async () => {
+    const bus = window.__narsil.engine.debug.bus
+    let peak = -Infinity
+    const t0 = performance.now()
+    while (performance.now() - t0 < 12000) {
+      const m = bus.meters()
+      peak = Math.max(peak, m.l.peak, m.r.peak)
+      await new Promise((r) => setTimeout(r, 8))
+    }
+    return peak
+  })
+  check(`${scheme}: the trance template peaks at -3 dBFS or lower`, peakNow <= -3, `${peakNow.toFixed(2)} dBFS`)
   check(`${scheme}: Play evaluated once`, (await evals()) === e0 + 1, `${e0} -> ${await evals()}`)
   check(`${scheme}: the scope is drawn`, await page.evaluate(() => !!document.querySelector('canvas')))
 
@@ -97,6 +139,28 @@ for (const scheme of ['light', 'dark']) {
   const after = await code()
   check(`${scheme}: the envelope knob changes the code number`, after !== before, `${before.match(/lpenv\(([^)]*)\)/)?.[1]} -> ${after.match(/lpenv\(([^)]*)\)/)?.[1]}`)
   check(`${scheme}: the envelope knob does not evaluate`, (await evals()) === e1, `evals ${e1} -> ${await evals()}`)
+  // one plain Arrow key must move a fine-step number (Envelope 0..9 step 0.1)
+  const numOf = async () => Number((await code()).match(/lpenv\(slider\(([\d.]+)/)?.[1])
+  const n0 = await numOf()
+  await knob.focus()
+  await page.keyboard.press('ArrowUp')
+  await sleep(250)
+  const n1 = await numOf()
+  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowDown')
+  await sleep(250)
+  const n2 = await numOf()
+  check(`${scheme}: one Arrow key steps the envelope by 0.1 or more`, n1 > n0 && n2 < n1, `${n0} -> ${n1} -> ${n2}`)
+  // pointer drag on the Inspector knob
+  const kb = await knob.boundingBox()
+  await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(kb.x + kb.width / 2, kb.y + kb.height / 2 - 30, { steps: 6 })
+  await page.mouse.up()
+  await sleep(250)
+  const n3 = await numOf()
+  check(`${scheme}: dragging the Inspector knob up raises the envelope`, n3 > n2, `${n2} -> ${n3}`)
+  check(`${scheme}: the knob drag does not evaluate`, (await evals()) === e1, `evals ${e1} -> ${await evals()}`)
   // the same through a pinned Perform knob
   const pinnedBefore = await code()
   const pinKnob = page.locator('.ns-perform').getByRole('slider', { name: /echo mix/i }).first()

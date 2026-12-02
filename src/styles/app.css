@@ -49,3 +49,6 @@ body { margin: 0; }
   .rig { padding: var(--cp-space-4); }
   .rig__top { grid-template-columns: 1fr; }
 }
+
+.intro__cta { margin: var(--cp-space-4) 0 0; }
+.forge__try { margin: var(--cp-space-3) 0 0; color: var(--cp-ink); }

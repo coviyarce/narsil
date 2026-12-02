@@ -113,8 +113,12 @@ function summary(p) {
 .ns-inspector__head { display: grid; gap: var(--cp-space-2, 8px); margin-block-end: var(--cp-space-3, 12px); color: var(--cp-ink); }
 .ns-inspector__title { margin: 0; }
 .ns-inspector__glossary, .ns-inspector__names { margin: 0; }
+@media (max-height: 900px) {
+  .ns-inspector__head { gap: var(--cp-space-1, 4px); margin-block-end: var(--cp-space-2, 8px); }
+  .ns-inspector__glossary { font-size: 0.875rem; line-height: 1.4; }
+}
 .ns-inspector__code { font-family: var(--cp-font-mono, monospace); }
-.ns-inspector__props { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: var(--cp-space-4, 16px); }
+.ns-inspector__props { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--cp-space-4, 16px); }
 .ns-prop__label { font-weight: 600; }
 .ns-prop__value { margin-inline-start: var(--cp-space-2, 8px); }
 .ns-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
