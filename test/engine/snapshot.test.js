@@ -34,7 +34,11 @@ describe('snapshot', () => {
     expect(m.nodeId).toBe('p1')
     expect(m.offset).toBe(1)
     const shifted = [{ from: 14, to: 20, nodeId: 'p1', prop: 'pattern', kind: 'pattern' }]
-    expect(toDisplaySpan(m, shifted)).toMatchObject({ from: 15, to: 17, nodeId: 'p1' })
+    const text = s.patternText('p1', 'pattern')
+    const shiftedCode = ' '.repeat(14) + '"bd*4"' + ' '.repeat(10)
+    expect(toDisplaySpan(m, { code: shiftedCode, spans: shifted }, text)).toMatchObject({ from: 15, to: 17, nodeId: 'p1' })
+    // the pattern text changed since evaluation: no mark
+    expect(toDisplaySpan(m, { code: ' '.repeat(14) + '"sd*4"', spans: shifted }, text)).toBeNull()
     expect(s.markFor(1, 2)).toBeNull()
   })
   it('lists tracks from label spans', () => {
@@ -46,6 +50,17 @@ describe('snapshot', () => {
     expect(locateError(new Error('lpf is not a function'), s)).toBe('k')
     expect(locateError(new Error('x'), s, (t) => !t.includes('hh'))).toBe('p2')
     expect(locateError(new Error('x'), s)).toBeUndefined()
+  })
+  it('skips pattern strings and prefers .name( matches', () => {
+    // "lpf" also appears as a bare word inside a pattern string and a comment span
+    const c = 's("lpf lpf")\n// lpf\nx.lpf(1)'
+    const sp = [
+      { from: 2, to: 11, nodeId: 'pat', prop: 'pattern', kind: 'pattern' },
+      { from: 12, to: 18, nodeId: 'cm', kind: 'comment' },
+      { from: 0, to: 11, nodeId: 'a', kind: 'function' },
+      { from: 19, to: c.length, nodeId: 'b', kind: 'function' }
+    ]
+    expect(locateError(new Error('lpf is not a function'), createSnapshot({ code: c, spans: sp }, 1))).toBe('b')
   })
 })
 
@@ -73,6 +88,15 @@ describe('hap tracker', () => {
     h.wrapOutput(() => {})(hap(0, 5), 0, 1, 1, 9.9)
     expect(h.active()[0].gen).toBe(7)
   })
+  it('attributes events to a generation by cycle for a gated swap', () => {
+    const h = createHapTracker(ctx)
+    h.generation = 1
+    h.switchAt(2, 8)
+    const out = h.wrapOutput(() => {})
+    out(hap(7, 5), 0, 1, 1, 9.9) // before the boundary: still the old pattern
+    out(hap(8, 6), 0, 1, 1, 9.9)
+    expect(h.active().map((a) => a.gen).sort()).toEqual([1, 2])
+  })
   it('gives the cycle position of what is heard', () => {
     const h = createHapTracker({ currentTime: 11, outputLatency: 0 })
     h.wrapOutput(() => {})(hap(2, 5), 0, 1, 0.5, 10)
@@ -84,6 +108,6 @@ describe('recorder', () => {
   it('picks the extension by mime', () => {
     expect(extensionFor('audio/webm;codecs=opus')).toBe('webm')
     expect(extensionFor('audio/ogg;codecs=opus')).toBe('ogg')
-    expect(extensionFor('audio/mp4')).toBe('m4a')
+    expect(extensionFor('audio/mp4')).toBe('mp4')
   })
 })

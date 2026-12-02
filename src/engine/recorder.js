@@ -2,13 +2,13 @@
 // voice (the voice's record feed, not its monitor, so the monitor mode does not matter).
 //
 // Issue #13 item 9: a recorder error settles stop() (it rejects with the error) instead of hanging; the file
-// extension follows the mime type actually used (webm, ogg on Firefox, m4a for Safari's fragmented MP4).
+// extension follows the mime type actually used (webm, ogg on Firefox, mp4 for Safari's fragmented MP4).
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4;codecs=mp4a.40.2', 'audio/mp4']
 
 /** File extension for a recorded mime type. */
 export function extensionFor(mime = '') {
-  if (mime.includes('mp4')) return 'm4a'
+  if (mime.includes('mp4')) return 'mp4'
   if (mime.includes('ogg')) return 'ogg'
   return 'webm'
 }

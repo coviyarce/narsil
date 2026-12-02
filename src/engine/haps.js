@@ -12,7 +12,7 @@
 const RING = 512
 
 /**
- * @typedef {{ t: number, end: number, gen: number, cycle: number, cps: number, locations: { start: number, end: number }[] | null }} HapEvent
+ * @typedef {{ t: number, end: number, gen: number, cycle: number, loc0: number, cps: number, locations: { start: number, end: number }[] | null }} HapEvent
  */
 
 /**
@@ -25,6 +25,12 @@ export function createHapTracker(audioContext, { minHold = 0.05 } = {}) {
   let head = 0
   let count = 0
   let generation = 0
+  /** Which evaluation owns which cycles: newest first, the first entry whose fromCycle <= cycle wins. */
+  let switches = [{ fromCycle: -Infinity, gen: 0 }]
+  const genAt = (cycle) => {
+    for (const w of switches) if (!(cycle < w.fromCycle)) return w.gen
+    return generation
+  }
 
   const heardNow = () => audioContext.currentTime - (audioContext.outputLatency || 0)
 
@@ -37,9 +43,10 @@ export function createHapTracker(audioContext, { minHold = 0.05 } = {}) {
     ring[head] = {
       t,
       end: t + Math.max(dur, minHold),
-      gen: generation,
+      gen: Number.isFinite(cycle) ? genAt(cycle) : generation,
       cycle,
       cps: Number.isFinite(cps) ? cps : 0.5,
+      loc0: locations?.length ? locations[0].start : -1,
       locations: locations?.length ? locations.map((l) => ({ start: l.start, end: l.end })) : null
     }
     head = (head + 1) % RING
@@ -56,7 +63,12 @@ export function createHapTracker(audioContext, { minHold = 0.05 } = {}) {
   return {
     /** The evaluation generation new events are tagged with. */
     get generation() { return generation },
-    set generation(g) { generation = g },
+    set generation(g) { generation = g; switches = [{ fromCycle: -Infinity, gen: g }, ...switches].slice(0, 8) },
+    /**
+     * A swap that takes effect at `fromCycle` (a gated swap, see engine.atNextCycle): events of earlier cycles
+     * still belong to the previous generation, even though the pattern object is already the new one.
+     */
+    switchAt(gen, fromCycle) { generation = gen; switches = [{ fromCycle, gen }, ...switches].slice(0, 8) },
     /** Wrap an output function (webaudioOutput) so every triggered event is recorded first. */
     wrapOutput(output) {
       return (hap, deadline, duration, cps, t) => {
@@ -73,16 +85,18 @@ export function createHapTracker(audioContext, { minHold = 0.05 } = {}) {
       })
       return out
     },
-    /** Cycle position (fractional) of what is heard now, from the newest event already sounding; null if none. */
-    cyclePosition(now = heardNow()) {
+    /**
+     * Cycle position (fractional) of what is heard now, from the newest event already sounding (optionally only
+     * events passing `filter`, for one track); null if there is none. It keeps extrapolating at slow tempos.
+     */
+    cyclePosition(now = heardNow(), filter = null) {
       let best = null
       each((e) => {
-        if (e.t <= now && Number.isFinite(e.cycle) && (!best || e.t > best.t)) best = e
+        if (e.t <= now && Number.isFinite(e.cycle) && (!best || e.t > best.t) && (!filter || filter(e))) best = e
       })
-      if (!best || now - best.t > 4) return null
-      return best.cycle + (now - best.t) * best.cps
+      return best ? best.cycle + (now - best.t) * best.cps : null
     },
     heardNow,
-    clear() { ring.fill(null); head = 0; count = 0 }
+    clear() { ring.fill(null); head = 0; count = 0 },
   }
 }

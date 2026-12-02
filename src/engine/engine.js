@@ -1,15 +1,13 @@
 // The real engine (PLAN.md 3.3, 3.7, 3.8, 5): implements src/contracts/engine.d.ts on Strudel.
 // The UI never imports this file's dependencies; it gets an Engine from createEngine().
 //
-// Beyond the contract (documented, additive; the mock does not need them):
-//   disableMic()              stop the microphone's tracks (5.3: the browser's recording indicator goes out)
-//   acknowledgeHeadphones() the owner confirmed the one-time headphone warning; a pending Full takes effect
-//   voiceState() / onVoiceChange(cb)   the voice panel's state (status, message, mode, needsHeadphoneAck, ...)
-//   recordingExtension()      'webm' | 'ogg' | 'm4a' for the file name of the last recording
-//   playingMarks() entries also carry `prop` and `offset` (see snapshot.js toDisplaySpan) because their `span` is
-//                             in the evaluated text, which can differ from the reprinted text on screen
-//   dispose()                 stop everything and release the microphone, listeners and the graph
-//   debug                     handles for tests (repl, bus, voice, haps, evaluation counter)
+// Beyond the contract (additive, the mock does not need them):
+//   setDisplay(printed)       tell the engine which text is on screen after a live reprint; playingMarks() maps
+//                             into it (and drops marks whose pattern text changed). Defaults to the last evaluated text.
+//   atNextCycle(fn, { visual: true })  fire 50 ms before the HEARD boundary and gate nothing. The default is the
+//                             swap kind: fn runs ~0.5 s early and every evaluate() it makes lands exactly on the boundary.
+//   debug                     handles for tests (repl, bus, voice, haps, evaluation counter, last boundary)
+import { Pattern, State, TimeSpan, setTime } from '@strudel/core'
 import { mini } from '@strudel/mini'
 import { transpiler } from '@strudel/transpiler'
 import { webaudioRepl, webaudioOutput } from '@strudel/webaudio'
@@ -19,10 +17,14 @@ import { createBus } from './bus.js'
 import { createHapTracker } from './haps.js'
 import { createRecorder, extensionFor } from './recorder.js'
 import { createVoice, registerMicSound } from './voice.js'
-import { createSnapshot, locateError } from './snapshot.js'
+import { createSnapshot, locateError, identsFromStack, toDisplaySpan } from './snapshot.js'
 import { setLive as writeLive, sliderValues } from './live.js'
 
-const LEAD = 0.05 // atNextCycle fires this many seconds before the boundary
+const VISUAL_LEAD = 0.05 // atNextCycle(fn, { visual: true }) fires this long before the HEARD boundary
+// Swaps: Strudel queries events up to ~0.3 s before they sound (clock look-ahead 0.2 s + latency 0.1 s), so a
+// pattern change has to be handed over about this long before the boundary to be in time. The new pattern is
+// gated to the boundary (see onPatternSet), so handing it over early changes nothing audible.
+const SWAP_LEAD = 0.5
 const KEEP_SNAPSHOT = 1.5 // seconds a replaced snapshot stays around for events scheduled under it
 
 /**
@@ -48,10 +50,17 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
   /** @type {{ printed: any } | null} */
   let pending = null
   let lastError = null
+  /** @type {any} the Printed on screen, for playingMarks (see setDisplay); defaults to the last evaluated one */
+  let display = null
+  /** @type {{ B: number } | null} a swap boundary in force: evaluations made now take effect at cycle B */
+  let gateState = null
+  let lastBoundary = null
   let lastRecordMime = ''
   /** @type {any} */ let audRepl = null
   let audFailure = null
   let auditionTimer = 0
+  /** @type {string[]} slider ids the audition snippet created: removed when it ends */
+  let auditionSliders = []
   const timers = new Set()
   const voiceListeners = new Set()
   const deviceListeners = new Set()
@@ -66,20 +75,51 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
   }
 
   const current = () => snaps[snaps.length - 1]
-  const snapFor = (g) => snaps.find((s) => s.gen === g) ?? current()
+  /** The snapshot an event of generation g was scheduled under; null once it is gone (the mark is dropped). */
+  const snapFor = (g) => snaps.find((s) => s.gen === g) ?? null
 
-  // Called by Strudel right before the scheduler gets the new pattern: events from here on belong to the new text.
-  function onPatternSet(p) {
-    if (pending) {
-      const snap = createSnapshot(pending.printed, ++gen)
-      const prev = current()
-      if (prev) prev.replacedAt = ctx.currentTime
-      snaps.push(snap)
-      haps.generation = snap.gen
-      const now = ctx.currentTime
-      snaps = snaps.filter((s) => s === snap || s.replacedAt > now - KEEP_SNAPSHOT)
+  /** Audio time at which cycle B is HEARD (target time + the device's output latency), from the scheduler's clock. */
+  function heardAtCycle(B) {
+    const sch = rt.repl.scheduler
+    const out = ctx.outputLatency || 0
+    if (Number.isFinite(sch.seconds_at_cps_change) && Number.isFinite(sch.num_cycles_at_cps_change)) {
+      return (B - sch.num_cycles_at_cps_change) / sch.cps + sch.seconds_at_cps_change + (sch.latency ?? 0.1) + out
     }
-    return p
+    return ctx.currentTime + (B - sch.now()) / sch.cps + (sch.latency ?? 0.1) + out
+  }
+  /** The swap boundary in force, or null once it has passed. */
+  function activeGate() {
+    if (gateState && rt && ctx.currentTime > heardAtCycle(gateState.B) + 0.3) gateState = null
+    return gateState
+  }
+
+  // Called by Strudel right before the scheduler gets the new pattern (after the transpiler and the evaluation).
+  function onPatternSet(p) {
+    if (!pending) return p
+    const sch = rt.repl.scheduler
+    const gate = sch.started && sch.pattern ? activeGate() : null
+    // Runtime errors hide until the pattern is queried: query the next cycle now. A throw here goes to
+    // repl.evaluate's catch, so the scheduler keeps the old pattern and evaluate() reports the failure.
+    const c0 = gate ? gate.B : sch.started ? Math.floor(sch.now()) : 0
+    p.query(new State(new TimeSpan(c0, c0 + 1), { _cps: sch.cps })) // not queryArc: it swallows errors
+    let next = p
+    if (gate) {
+      // Until cycle B the old pattern keeps playing; from B on, the new one. B is a cycle boundary, and
+      // splitQueries guarantees no query straddles it.
+      const prevPattern = sch.pattern
+      const B = gate.B
+      next = new Pattern((state) => (state.span.begin.valueOf() >= B ? p : prevPattern).query(state)).splitQueries()
+    }
+    const snap = createSnapshot(pending.printed, ++gen)
+    const prev = current()
+    if (prev) prev.replacedAt = gate ? heardAtCycle(gate.B) : ctx.currentTime
+    snaps.push(snap)
+    if (gate) haps.switchAt(snap.gen, gate.B)
+    else haps.generation = snap.gen
+    const now = ctx.currentTime
+    snaps = snaps.filter((s) => s === snap || s.replacedAt > now - KEEP_SNAPSHOT)
+    display = pending.printed
+    return next
   }
   function afterEval({ meta }) {
     evals++
@@ -107,7 +147,7 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
         audioContext: ctx,
         bus,
         headphonesAcknowledged,
-        onChange: (s) => { for (const cb of [...voiceListeners]) cb(s) }
+        onChange: (s) => { const v = contractVoiceState(s); for (const cb of [...voiceListeners]) cb(v) }
       })
       micSound = registerMicSound(voice, ctx)
       if (wantBpm !== null) engine.setTempo(wantBpm)
@@ -127,6 +167,7 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
     async evaluate(printed, isPlaying) {
       if (!rt || disposed) return { ok: false, error: { message: 'The engine is not booted.' } }
       return enqueue(async () => {
+        if (disposed) return { ok: false, error: { message: 'The engine was disposed.' } }
         bus.ensure()
         const scheduler = rt.repl.scheduler
         const cpsBefore = scheduler.cps
@@ -146,7 +187,11 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
         // Map the error onto the snapshot that was current when the text was printed: this evaluation's snapshot
         // exists only if the failure came after the pattern swap, so build a throwaway one from the text.
         const probe = createSnapshot(printed, -1)
-        const nodeId = locateError(err, probe, miniParses)
+        let idents = []
+        if (String(err?.stack ?? '').includes('<anonymous>')) {
+          try { idents = identsFromStack(err, transpiler(printed.code).output) } catch { /* no hint */ }
+        }
+        const nodeId = locateError(err, probe, miniParses, idents)
         return { ok: false, error: nodeId ? { message: String(err?.message ?? err), nodeId } : { message: String(err?.message ?? err) } }
       })
     },
@@ -169,24 +214,39 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
       bus.ensure()
       if (rt.repl.scheduler.started) return
       if (!rt.repl.scheduler.pattern) throw new Error('Nothing has been evaluated yet.')
+      haps.clear() // cycle numbering restarts from 0 on a fresh start
       await rt.repl.start()
     },
     stop() {
       if (rt) rt.repl.stop()
     },
     get playing() { return !!rt?.repl.scheduler.started },
-    atNextCycle(fn) {
-      if (!rt) return void setTimeout(fn, 0)
-      const sched = rt.repl.scheduler
-      // The first boundary that is at least LEAD seconds away; fire when the scheduler's clock is LEAD before it.
-      const boundary = Math.ceil(sched.now() + LEAD * sched.cps)
+    /**
+     * Run fn at the next cycle boundary, in HEARD time. By default fn is the swap kind (Perform, Next bar, the
+     * store's flush): it runs SWAP_LEAD before the boundary and every evaluate() it triggers is gated to take
+     * effect exactly on the boundary. `{ visual: true }` runs fn 50 ms before the heard boundary and gates nothing.
+     */
+    atNextCycle(fn, { visual = false } = {}) {
+      if (!rt || disposed) return void setTimeout(() => { if (!disposed) fn() }, 0)
+      const sch = rt.repl.scheduler
+      const lead = visual ? VISUAL_LEAD : SWAP_LEAD
+      // The first boundary whose heard time is at least `lead` away.
+      let B = Math.floor(sch.now()) + 1
+      while (heardAtCycle(B) - ctx.currentTime < lead) B++
+      const fire = () => {
+        if (disposed) return
+        if (!sch.started) return fn()
+        if (!visual) gateState = { B }
+        lastBoundary = { B, heard: heardAtCycle(B), firedAt: ctx.currentTime }
+        try { fn() } catch (e) { console.error(e) }
+      }
       const poll = () => {
         timers.delete(timer)
         if (disposed) return
-        if (!sched.started) return fn()
-        const left = (boundary - sched.now()) / sched.cps
-        if (left <= LEAD + 0.003) return fn()
-        timer = setTimeout(poll, Math.max(3, (left - LEAD) * 1000 - 6))
+        if (!sch.started) return fire()
+        const left = heardAtCycle(B) - lead - ctx.currentTime
+        if (left <= 0.004) return fire()
+        timer = setTimeout(poll, Math.max(2, left * 1000 - 6))
         timers.add(timer)
       }
       let timer = setTimeout(poll, 0)
@@ -195,15 +255,18 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
 
     // ---- read-outs ----
     playingMarks() {
-      if (!haps) return []
+      if (!haps || !display) return []
       const out = []
       const seen = new Set()
       for (const h of haps.active()) {
         const k = `${h.gen}:${h.start}`
         if (seen.has(k)) continue
         seen.add(k)
-        const mark = snapFor(h.gen)?.markFor(h.start, h.end)
-        if (mark) out.push(mark)
+        const snap = snapFor(h.gen)
+        const mark = snap?.markFor(h.start, h.end)
+        if (!mark) continue // its snapshot is gone, or the token is not in a pattern
+        const span = toDisplaySpan(mark, display, snap.patternText(mark.nodeId, mark.prop))
+        if (span) out.push({ nodeId: mark.nodeId, span, prop: mark.prop, offset: mark.offset })
       }
       return out
     },
@@ -220,17 +283,26 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
       const snap = current()
       if (!snap) return {}
       const out = {}
-      const pos = rt?.repl.scheduler.started ? haps.cyclePosition() : null
-      const step = pos === null ? -1 : Math.floor((pos - Math.floor(pos)) * 16)
-      for (const id of snap.trackIds) out[id] = step
+      const playing = !!rt?.repl.scheduler.started
+      const any = playing ? haps.cyclePosition() : null
+      for (const id of snap.trackIds) {
+        // each track follows its own events; a track with none yet follows the transport
+        const own = playing ? haps.cyclePosition(undefined, (e) => e.loc0 >= 0 && snapFor(e.gen)?.trackAt(e.loc0) === id) : null
+        const pos = own ?? any
+        out[id] = pos === null ? -1 : Math.floor((pos - Math.floor(pos)) * 16)
+      }
       return out
     },
+
+    /** The Printed on screen (after a live reprint); playingMarks maps into it. Defaults to the last evaluated one. */
+    setDisplay(printed) { display = printed },
 
     // ---- audition ----
     async audition(printed, bars = 1) {
       need()
       if (ctx.state !== 'running') await ctx.resume()
       await enqueue(async () => {
+        if (disposed) return
         stopAudition()
         audFailure = null
         const store = { ...sliderValues } // the snippet's sliders must not overwrite the running track's values
@@ -239,6 +311,8 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
           await audRepl.evaluate(printed.code, true)
         } finally {
           for (const k of Object.keys(store)) sliderValues[k] = store[k]
+          auditionSliders = Object.keys(sliderValues).filter((k) => !(k in store))
+          setTime(() => rt.repl.scheduler.now()) // the audition repl took the time source: give it back
         }
         if (audFailure) { audRepl.stop(); throw audFailure }
         // The next main evaluation re-binds Strudel's pattern methods (.p etc.) to the main repl.
@@ -270,7 +344,7 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
     },
 
     acknowledgeHeadphones() { voice?.acknowledgeHeadphones() },
-    voiceState() { return voice ? { ...voice.state } : null },
+    voiceState() { return contractVoiceState(voice ? voice.state : { status: 'off', mode: 'off', headphonesAcknowledged }) },
     onVoiceChange(cb) { voiceListeners.add(cb); return () => { voiceListeners.delete(cb) } },
 
     // ---- recording ----
@@ -299,15 +373,26 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
       deviceListeners.clear()
       voiceListeners.clear()
       snaps = []
+      gateState = null
     },
 
-    get debug() { return { repl: rt?.repl, bus, voice, haps, ctx, get evals() { return evals }, get snapshot() { return current() }, micStats: micSound?.stats } }
+    get debug() { return { get lastBoundary() { return lastBoundary }, repl: rt?.repl, bus, voice, haps, ctx, get evals() { return evals }, get snapshot() { return current() }, micStats: micSound?.stats } }
+  }
+
+  function contractVoiceState(s) {
+    const v = { status: s.status, mode: s.mode, headphonesAcknowledged: !!s.headphonesAcknowledged }
+    if (s.inputId) v.inputId = s.inputId
+    if (s.outputId) v.outputId = s.outputId
+    if (s.message) v.message = s.message
+    return v
   }
 
   function stopAudition() {
     clearTimeout(auditionTimer)
     timers.delete(auditionTimer)
     try { if (audRepl?.scheduler.started) audRepl.stop() } catch { /* ok */ }
+    for (const k of auditionSliders) delete sliderValues[k]
+    auditionSliders = []
   }
 
   async function listDevices(kind, fallback) {

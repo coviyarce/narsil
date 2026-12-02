@@ -20,6 +20,7 @@ export function createSnapshot(printed, gen) {
   const { code, spans } = printed
   const propSpans = spans.filter((s) => s.prop !== undefined && s.prop !== null)
   const patternSpans = spans.filter((s) => s.kind === 'pattern').sort((a, b) => a.from - b.from)
+  const labelSpans = spans.filter((s) => s.kind === 'label').sort((a, b) => a.from - b.from)
   const trackIds = [...new Set(spans.filter((s) => s.kind === 'label').map((s) => s.nodeId))]
   /** @type {Map<string, string>} */
   const sliders = new Map()
@@ -91,12 +92,28 @@ export function createSnapshot(printed, gen) {
     },
 
     /** The tightest span containing an offset (any kind): the node an error belongs to. */
-    nodeAt(offset) {
+    nodeAt(offset, skipKinds = []) {
       let best = null
       for (const s of spans) {
+        if (skipKinds.includes(s.kind)) continue
         if (s.from <= offset && offset <= s.to && (!best || s.to - s.from < best.to - best.from)) best = s
       }
       return best?.nodeId
+    },
+
+    insideKind(offset, kinds) { return spans.some((s) => kinds.includes(s.kind) && s.from <= offset && offset < s.to) },
+
+    /** The track a text offset belongs to: the last label span that starts at or before it. */
+    trackAt(offset) {
+      let id
+      for (const s of labelSpans) { if (s.from <= offset) id = s.nodeId; else break }
+      return id
+    },
+
+    /** The text of a pattern property as evaluated, to detect a display text that changed since. */
+    patternText(nodeId, prop) {
+      const s = patternSpans.find((x) => x.nodeId === nodeId && x.prop === prop)
+      return s ? code.slice(s.from, s.to) : undefined
     }
   }
   return snap
@@ -104,15 +121,44 @@ export function createSnapshot(printed, gen) {
 
 /**
  * Map a mark (evaluated-text offsets) onto the text the UI shows now, which may have been reprinted since.
- * @param {{ nodeId: string, prop?: string, offset?: number, span: Span }} mark from engine.playingMarks()
- * @param {Span[]} displaySpans spans of the currently displayed print
+ * Returns null when the pattern's text is not the same any more (the mark would point at the wrong token).
+ * @param {{ nodeId: string, prop?: string, offset?: number, span: Span }} mark from a snapshot's markFor()
+ * @param {Printed} display the currently displayed print
+ * @param {string | undefined} evaluatedText the pattern's text in the evaluated code (snapshot.patternText)
  * @returns {Span | null}
  */
-export function toDisplaySpan(mark, displaySpans) {
-  const target = displaySpans.find((s) => s.kind === 'pattern' && s.nodeId === mark.nodeId && s.prop === mark.prop)
+export function toDisplaySpan(mark, display, evaluatedText) {
+  const target = display.spans.find((s) => s.kind === 'pattern' && s.nodeId === mark.nodeId && s.prop === mark.prop)
   if (!target || mark.offset === undefined) return null
+  if (evaluatedText !== undefined && display.code.slice(target.from, target.to) !== evaluatedText) return null
   const from = target.from + mark.offset
-  return { ...mark.span, from, to: from + (mark.span.to - mark.span.from) }
+  const to = from + (mark.span.to - mark.span.from)
+  if (to > target.to) return null
+  return { ...mark.span, from, to }
+}
+
+/**
+ * The identifier a runtime error's stack points at, found in the transpiled program and returned as a word to
+ * search for in the original text. Frames look like `<anonymous>:LINE:COL`, counted in the body of
+ * `Function('"use strict";return ((async ()=>{<output>})())')` (two header lines).
+ * @param {any} err
+ * @param {string} output transpiled code that was evaluated
+ * @returns {string[]} identifiers, innermost frame first
+ */
+export function identsFromStack(err, output) {
+  const out = []
+  const prefix = '"use strict";return ((async ()=>{'
+  const body = prefix + output
+  const lines = body.split('\n')
+  for (const m of String(err?.stack ?? '').matchAll(/<anonymous>:(\d+):(\d+)/g)) {
+    const line = Number(m[1]) - 2
+    const col = Number(m[2]) - 1
+    if (line < 1 || line > lines.length) continue
+    const at = lines[line - 1].slice(col)
+    const w = /^[A-Za-z_$][\w$]*/.exec(at) ?? /^\.?([A-Za-z_$][\w$]*)/.exec(at)
+    if (w) out.push(w[1] ?? w[0])
+  }
+  return out
 }
 
 /**
@@ -125,19 +171,28 @@ export function toDisplaySpan(mark, displaySpans) {
  * @param {(src: string) => boolean} [miniParses] returns false when the mini-notation text fails to parse
  * @returns {string | undefined} node id
  */
-export function locateError(err, snap, miniParses) {
+export function locateError(err, snap, miniParses, idents = []) {
+  const SKIP = ['pattern', 'comment']
   const pos = typeof err?.pos === 'number' ? err.pos : typeof err?.raisedAt === 'number' ? err.raisedAt : undefined
   if (pos !== undefined) {
     const id = snap.nodeAt(pos)
     if (id) return id
   }
   const message = String(err?.message ?? err ?? '')
+  const names = []
   const named = /(?:\.|\b)([A-Za-z_$][\w$]*) is not (?:a function|defined)/.exec(message)
-  if (named) {
-    const m = new RegExp(`(?<![\\w$])${named[1].replace(/\$/g, '\\$')}(?![\\w$])`).exec(snap.code)
-    if (m) {
-      const id = snap.nodeAt(m.index)
-      if (id) return id
+  if (named) names.push(named[1])
+  names.push(...idents)
+  for (const name of names) {
+    const esc = name.replace(/\$/g, '\\$')
+    // `.name(` first (a method call), then the bare word; never inside a pattern string or a comment
+    for (const re of [new RegExp(`\\.${esc}\\s*\\(`, 'g'), new RegExp(`(?<![\\w$])${esc}(?![\\w$])`, 'g')]) {
+      for (const m of snap.code.matchAll(re)) {
+        const at = m.index + (m[0].startsWith('.') ? 1 : 0)
+        if (snap.insideKind(at, SKIP)) continue
+        const id = snap.nodeAt(at)
+        if (id) return id
+      }
     }
   }
   if (miniParses) {

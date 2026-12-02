@@ -36,6 +36,8 @@ const GUARD_LOUD_MS = 500 // above -1 dBFS this long: monitor Off
 const GUARD_TONE_MS = 1500 // one narrow-band tone this long (and not quiet): monitor Off
 const GUARD_TONE_CHECK_MS = 150
 const GUARD_TONE_GAP_MS = 400 // a tone may break up this long and still count as sustained
+const GUARD_TONE_PITCH_BINS = 0.35
+const GUARD_TONE_RISE_DB = 6 // the level must have risen this much since the tone appeared
 
 /**
  * @typedef {{ status: string, message: string, inputs: { id: string, label: string }[], outputs: { id: string, label: string }[],
@@ -165,7 +167,15 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
    */
   async function open(deviceId) {
     const mine = ++openGen
-    const { s, src } = await acquireSource(deviceId)
+    let got
+    try {
+      got = await acquireSource(deviceId)
+    } catch (e) {
+      // A failure of an overtaken call says nothing about the newer stream: report it only if still current.
+      if (mine !== openGen || disposed) return false
+      throw e
+    }
+    const { s, src } = got
     if (mine !== openGen || disposed) { releaseStream(s, src); return false }
     const old = { s: stream, src: source }
     stream = s
@@ -225,6 +235,8 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
   let toneSince = 0
   let toneBin = -1
   let toneLast = 0
+  let toneDb = 0
+  let toneDb0 = 0
   let lastToneCheck = 0
 
   function peakDb() {
@@ -234,13 +246,16 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
     return toDb(p)
   }
 
-  /** A sustained narrow-band tone: one bin 30 dB over the mean of the rest, and not quiet. */
-  function toneBinNow() {
+  /**
+   * The strongest narrow-band component, if one stands 30 dB over the rest: its frequency in bins (parabolic
+   * interpolation, so a pitch is followed to a fraction of a bin) and its level in dB. Null when there is none.
+   */
+  function toneNow() {
     inSpectrum.getFloatFrequencyData(spec)
     let max = -Infinity
     let at = -1
-    for (let i = 2; i < spec.length; i++) if (spec[i] > max) { max = spec[i]; at = i }
-    if (at < 0 || max < -45) return -1
+    for (let i = 2; i < spec.length - 1; i++) if (spec[i] > max) { max = spec[i]; at = i }
+    if (at < 0 || max < -45) return null
     let sum = 0
     let n = 0
     for (let i = 2; i < spec.length; i++) {
@@ -249,7 +264,12 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
       n++
     }
     const meanDb = 10 * Math.log10(sum / Math.max(n, 1) + 1e-20)
-    return max - meanDb > 30 ? at : -1
+    if (max - meanDb <= 30) return null
+    const a0 = spec[at - 1]
+    const c0 = spec[at + 1]
+    const den = a0 - 2 * max + c0
+    const frac = den < 0 ? (0.5 * (a0 - c0)) / den : 0
+    return { bin: at + frac, db: max }
   }
 
   function trip(why) {
@@ -270,13 +290,15 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
     if (peakDb() > -1) { hotSince ||= now; if (now - hotSince >= GUARD_LOUD_MS) return trip('loud') } else hotSince = 0
     if (now - lastToneCheck >= GUARD_TONE_CHECK_MS) {
       lastToneCheck = now
-      const bin = toneBinNow()
-      // The same narrow-band tone, tolerating short gaps (a blip of another sound, a wobble of the pitch).
-      if (bin >= 0 && toneBin >= 0 && Math.abs(bin - toneBin) <= 2) {
+      const tone = toneNow()
+      // Feedback is a tone whose pitch does not move (within a third of a bin, about 8 Hz) and whose level keeps
+      // rising. A sung note wobbles in pitch (vibrato) and holds its level, so it never qualifies.
+      if (tone && toneBin >= 0 && Math.abs(tone.bin - toneBin) <= GUARD_TONE_PITCH_BINS) {
         toneLast = now
-        if (now - toneSince >= GUARD_TONE_MS) return trip('tone')
-      } else if (bin >= 0 && (toneBin < 0 || now - toneLast > GUARD_TONE_GAP_MS)) {
-        toneBin = bin; toneSince = now; toneLast = now
+        toneDb = Math.max(toneDb, tone.db)
+        if (now - toneSince >= GUARD_TONE_MS && toneDb - toneDb0 >= GUARD_TONE_RISE_DB && tone.db > -30) return trip('tone')
+      } else if (tone && (toneBin < 0 || now - toneLast > GUARD_TONE_GAP_MS)) {
+        toneBin = tone.bin; toneSince = now; toneLast = now; toneDb0 = tone.db; toneDb = tone.db
       } else if (toneBin >= 0 && now - toneLast > GUARD_TONE_GAP_MS) {
         toneBin = -1
       }
@@ -287,7 +309,7 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
 
   const api = {
     get state() { return st },
-    graph: { trim, lowcut, comp, level, dry, echo, echoFb, echoWet, space, spaceWet, feed },
+    graph: { trim, lowcut, comp, level, dry, echo, echoFb, echoWet, space, spaceWet, feed, monDry, monWet },
     /** Post-compressor tap, used by the gated-voice sound. Null until the microphone is on. */
     get tap() { return st.status === 'on' ? comp : null },
 
@@ -396,7 +418,7 @@ export function createVoice({ audioContext: ctx, bus, onChange = (_state) => {},
 // treats as "skip the event" (no error). The gate is torn down with superdough's webAudioTimeout (item 7), which
 // runs on the audio clock instead of a JS timer.
 export function registerMicSound(voice, ctx) {
-  const stats = { events: 0, skipped: 0, errors: /** @type {string[]} */ ([]) }
+  const stats = { events: 0, skipped: 0, open: 0, errors: /** @type {string[]} */ ([]) }
   registerSound(
     'mic',
     (t, value, onended) => {
@@ -414,7 +436,8 @@ export function registerMicSound(voice, ctx) {
         gate.gain.setValueAtTime(1, t + hold)
         gate.gain.linearRampToValueAtTime(0, t + hold + rel)
         stats.events++
-        webAudioTimeout(ctx, () => { try { tap.disconnect(gate) } catch { /* ok */ } onended?.() }, ctx.currentTime, Math.max(t + hold + rel + 0.02, ctx.currentTime + 0.01))
+        stats.open++
+        webAudioTimeout(ctx, () => { try { tap.disconnect(gate) } catch { /* ok */ } try { gate.disconnect() } catch { /* ok */ } stats.open--; onended?.() }, ctx.currentTime, Math.max(t + hold + rel + 0.02, ctx.currentTime + 0.01))
         return { node: gate, stop: () => {} }
       } catch (e) { stats.errors.push(String(e)); throw e }
     },

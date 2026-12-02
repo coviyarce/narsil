@@ -109,27 +109,55 @@ try {
   ok('setTempo: setCps, no evaluation, voice echo follows (3/16 cycle)', tempo.evals0 === tempo.evals1 && Math.abs(tempo.cps120 - 0.5) < 1e-9 && Math.abs(echoDelay - 0.375) < 0.01, { ...tempo, echoDelay })
   await run(() => window.__b1.engine.setTempo(140))
 
-  // ---- 5. atNextCycle ----
+  // ---- 5. atNextCycle: visual callbacks, in HEARD time ----
   const trials = []
   for (let i = 0; i < 10; i++) {
     await sleep(120 + Math.floor(Math.random() * 300))
     trials.push(await run(() => new Promise((resolve) => {
       const e = window.__b1.engine
-      const s = e.debug.repl.scheduler
       e.atNextCycle(() => {
-        const now = s.now()
-        resolve({ leadMs: ((Math.ceil(now) - now) / s.cps) * 1000, wasPlaying: e.playing })
-      })
+        const d = e.debug
+        resolve({ leadMs: (d.lastBoundary.heard - d.ctx.currentTime) * 1000 })
+      }, { visual: true })
     })))
   }
   const leads = trials.map((t) => t.leadMs)
-  report.notes.atNextCycleLeadsMs = leads.map((x) => +x.toFixed(1))
-  ok('5 atNextCycle within 60 ms of the 50 ms mark', leads.every((l) => Math.abs(l - 50) <= 60 && l > 0), { minMs: +Math.min(...leads).toFixed(1), maxMs: +Math.max(...leads).toFixed(1), trials: leads.length })
-  // ... and an eval + queued action land together on the cycle after (status quo of the lookahead is reported, not asserted)
+  report.notes.visualLeadsMs = leads.map((x) => +x.toFixed(1))
+  ok('5a atNextCycle(visual) fires within 60 ms of 50 ms before the HEARD boundary', leads.every((l) => Math.abs(l - 50) <= 60 && l > 0), { minMs: +Math.min(...leads).toFixed(1), maxMs: +Math.max(...leads).toFixed(1), trials: leads.length })
+
+  // ---- 5b. atNextCycle swap: the new pattern is HEARD on the boundary (AudioWorklet onset, graph time) ----
+  await run(() => window.__b1.startOnset())
+  await run(async () => { await window.__b1.engine.evaluate(window.__b1.programs.quiet(), true) })
+  await sleep(600)
+  const swaps = []
+  for (let i = 0; i < 6; i++) {
+    await sleep(100 + Math.floor(Math.random() * 700))
+    swaps.push(await run(async () => {
+      const b = window.__b1
+      const e = b.engine
+      const wait = b.waitOnset(4000)
+      e.atNextCycle(() => { e.evaluate(b.programs.click(), true) })
+      const t = await wait
+      const lb = e.debug.lastBoundary
+      const out = e.debug.ctx.outputLatency || 0
+      const expected = lb.heard - out // graph time at which the boundary's events are rendered
+      const firedLeadMs = (lb.heard - lb.firedAt) * 1000
+      // back to the silent program, immediately, and let the tail die
+      await e.evaluate(b.programs.quiet(), true)
+      await new Promise((r) => setTimeout(r, 400))
+      return { onsetErrMs: t === null ? null : (t - expected) * 1000, firedLeadMs }
+    }))
+  }
+  const errsMs = swaps.map((x) => x.onsetErrMs)
+  report.notes.swapOnsetErrorMs = errsMs.map((x) => (x === null ? null : +x.toFixed(2)))
+  report.notes.swapFiredLeadMs = swaps.map((x) => +x.firedLeadMs.toFixed(0))
+  ok('5b atNextCycle swap: new pattern onset within 20 ms of the heard boundary (and never before it)', errsMs.every((x) => x !== null && x > -5 && x < 20), { errsMs: report.notes.swapOnsetErrorMs, firedLeadMs: report.notes.swapFiredLeadMs })
+  await run(async () => { await window.__b1.engine.evaluate(window.__b1.programs.music(), true) })
+  await sleep(500)
 
   // ---- 4. error keeps the old pattern ----
   const errs = {}
-  for (const name of ['syntaxError', 'runtimeError', 'miniError']) {
+  for (const name of ['syntaxError', 'runtimeError', 'miniError', 'lazyError']) {
     errs[name] = await run(async (n) => {
       const e = window.__b1.engine
       const evals0 = e.debug.evals
@@ -141,8 +169,8 @@ try {
   const stillRms = await rmsMax(1200)
   report.notes.errors = errs
   ok('4 error keeps the old pattern playing, returns ok:false', Object.values(errs).every((x) => !x.r.ok && x.playing && x.evalsDelta === 0 && x.haps > 0 && Math.abs(x.cps - 140 / 240) < 1e-9) && stillRms > 0.02, { stillRms, errs })
-  ok('4 error mapped to a node id (syntax, runtime, mini)', errs.syntaxError.r.error.nodeId === 'acid.chain' && errs.runtimeError.r.error.nodeId === 'acid.bad' && errs.miniError.r.error.nodeId === 'acid.src', {
-    syntax: errs.syntaxError.r.error, runtime: errs.runtimeError.r.error, mini: errs.miniError.r.error
+  ok('4 error mapped to a node id (syntax, runtime, mini, error that only throws when queried)', errs.syntaxError.r.error.nodeId === 'acid.chain' && errs.runtimeError.r.error.nodeId === 'acid.bad' && errs.miniError.r.error.nodeId === 'acid.src' && errs.lazyError.r.error.nodeId === 'lazy.bad', {
+    syntax: errs.syntaxError.r.error, runtime: errs.runtimeError.r.error, mini: errs.miniError.r.error, lazy: errs.lazyError.r.error
   })
 
   // ---- 3. stop + evaluate must not start ----
@@ -173,20 +201,23 @@ try {
     { maxDb: +Math.max(...fin).toFixed(1), silentReadings: levels.length - fin.length, beepReadings: fin.length, of: levels.length })
   ok('inputs/outputs listed as {id,label}', mic.inputs.length > 0 && mic.inputs.every((d) => 'id' in d && d.label) && mic.outputs.length > 0, { inputs: mic.inputs.length, outputs: mic.outputs.length })
 
-  // ---- monitor Full only after the headphone acknowledgement (item 6) ----
-  const mon = await run(() => {
+  // ---- monitor Full only after the headphone acknowledgement (item 6), measured on the gain nodes ----
+  const mon = await run(async () => {
     const e = window.__b1.engine
-    const g = e.debug.voice.graph
     e.setVoiceMode('full')
-    const before = e.voiceState()
+    await new Promise((r) => setTimeout(r, 250))
+    const before = { state: e.voiceState(), gains: window.__b1.monitorGains() }
     e.acknowledgeHeadphones()
-    const after = e.voiceState()
-    return { before: { mode: before.mode, requested: before.requestedMode, need: before.needsHeadphoneAck }, after: { mode: after.mode, need: after.needsHeadphoneAck } }
+    await new Promise((r) => setTimeout(r, 250))
+    const after = { state: e.voiceState(), gains: window.__b1.monitorGains() }
+    e.setVoiceMode('wet')
+    await new Promise((r) => setTimeout(r, 250))
+    const wet = window.__b1.monitorGains()
+    e.setVoiceMode('full')
+    await new Promise((r) => setTimeout(r, 250))
+    return { before: { mode: before.state.mode, acked: before.state.headphonesAcknowledged, gains: before.gains }, after: { mode: after.state.mode, acked: after.state.headphonesAcknowledged, gains: after.gains }, wet }
   })
-  await sleep(200)
-  const monGain = await run(() => 0) // gain nodes are internal; the mode flag is what the audio params follow
-  ok('item6 Full stays Off until acknowledgeHeadphones()', mon.before.mode === 'off' && mon.before.need && mon.after.mode === 'full' && !mon.after.need, mon)
-  void monGain
+  ok('item6 Full is Off (gain 0) until acknowledgeHeadphones(), then dry+wet gain 1; Wet = wet only', mon.before.mode === 'off' && !mon.before.acked && mon.before.gains.dry < 0.01 && mon.before.gains.wet < 0.01 && mon.after.mode === 'full' && mon.after.acked && Math.abs(mon.after.gains.dry - 1) < 0.02 && Math.abs(mon.after.gains.wet - 1) < 0.02 && mon.wet.dry < 0.01 && Math.abs(mon.wet.wet - 1) < 0.02, mon)
 
   // ---- item 2/4: stale streams and ended tracks ----
   const stale = await run(async () => {
@@ -225,14 +256,38 @@ try {
     const e = window.__b1.engine
     e.setVoiceMode('full')
     const m0 = e.voiceState().mode
-    const stopInject = window.__b1.inject(1500, 0.3)
+    // feedback: one pitch, level rising 20 dB over 3 s (the fake mic's beeps interrupt it now and then)
+    const stopInject = window.__b1.ramp(1500, 0.03, 0.3, 3)
     const t0 = performance.now()
     let tripped = -1
-    while (performance.now() - t0 < 4500) { if (e.voiceState().mode === 'off') { tripped = performance.now() - t0; break }; await new Promise((r) => setTimeout(r, 20)) }
+    while (performance.now() - t0 < 6000) { if (e.voiceState().mode === 'off') { tripped = performance.now() - t0; break }; await new Promise((r) => setTimeout(r, 20)) }
     stopInject()
     return { m0, tripped, message: e.voiceState().message }
   })
-  ok('item5 sustained narrow-band tone (not loud) trips the guard', guard2.m0 === 'full' && guard2.tripped > 1000 && guard2.tripped < 4000 && /tone/.test(guard2.message), guard2)
+  ok('item5 a pure tone at a fixed pitch with rising level trips the guard', guard2.m0 === 'full' && guard2.tripped > 1000 && guard2.tripped < 5500 && /tone/.test(guard2.message), guard2)
+  const guard3 = await run(async () => {
+    const e = window.__b1.engine
+    e.setVoiceMode('full')
+    const m0 = e.voiceState().mode
+    const stopInject = window.__b1.sung(440, 0.2) // harmonics with vibrato, steady level
+    const t0 = performance.now()
+    let tripped = -1
+    while (performance.now() - t0 < 8000) { if (e.voiceState().mode === 'off') { tripped = performance.now() - t0; break }; await new Promise((r) => setTimeout(r, 20)) }
+    stopInject()
+    return { m0, tripped, modeAfter: e.voiceState().mode }
+  })
+  ok('item5 a sustained sung note (harmonics, vibrato) does NOT trip the guard in 8 s', guard3.m0 === 'full' && guard3.tripped === -1 && guard3.modeAfter === 'full', guard3)
+  const guard4 = await run(async () => {
+    const e = window.__b1.engine
+    e.setVoiceMode('full')
+    const stopInject = window.__b1.inject(1500, 0.3) // a held steady tone: level does not rise
+    const t0 = performance.now()
+    let tripped = -1
+    while (performance.now() - t0 < 5000) { if (e.voiceState().mode === 'off') { tripped = performance.now() - t0; break }; await new Promise((r) => setTimeout(r, 20)) }
+    stopInject()
+    return { tripped, modeAfter: e.voiceState().mode }
+  })
+  ok('item5 a steady held tone (level not rising) does not trip the tone path', guard4.tripped === -1, guard4)
 
   // ---- 8. recording ----
   // voice only: music stopped, mic on, monitor off
@@ -312,15 +367,87 @@ try {
   ok('9 no gap > 5 ms across 8 re-evaluations while playing', edits.every((x) => x.ok) && ms(baseline.max, baseline.sr) < 5 && afterEdits.over === 0 && ms(afterEdits.max, afterEdits.sr) < 5, report.notes.gap)
   await run(() => window.__b1.engine.stop())
 
-  // ---- audition ----
+  // ---- audition cleans up after itself ----
   const aud = await run(async () => {
-    const e = window.__b1.engine
-    await e.audition({ code: 'a: s("sawtooth").note("g3").gain(.2)', spans: [] }, 1)
+    const b = window.__b1
+    const e = b.engine
+    const keysBefore = b.sliderKeys().length
+    await e.audition(b.programs.audition(), 1)
     await new Promise((r) => setTimeout(r, 600))
-    const rms = window.__b1.masterRms()
-    return { rms, playing: e.playing }
+    const rms = b.masterRms()
+    const during = b.sliderKeys().length
+    await new Promise((r) => setTimeout(r, 1800)) // the bar ends (about 1.7 s at 140 bpm)
+    return { rms, playing: e.playing, keysBefore, during, after: b.sliderKeys().length }
   })
-  ok('audition plays on its own, main transport untouched', aud.rms > 0.005 && !aud.playing, aud)
+  ok('audition plays on its own, main transport untouched, slider ids removed afterwards', aud.rms > 0.005 && !aud.playing && aud.during > aud.keysBefore && aud.after === aud.keysBefore, aud)
+  const timeBack = await run(async () => {
+    const b = window.__b1
+    const e = b.engine
+    await e.evaluate(b.programs.music(), false)
+    await e.play()
+    await new Promise((r) => setTimeout(r, 700))
+    await e.audition(b.programs.audition(), 1)
+    await new Promise((r) => setTimeout(r, 300))
+    const d = Math.abs(b.strudelTime() - e.debug.repl.scheduler.now())
+    e.stop()
+    return { timeDiffCycles: d }
+  })
+  ok('audition gives the time source back to the main repl', timeBack.timeDiffCycles < 0.05, timeBack)
+
+  // ---- marks across a re-evaluation, in DISPLAY coordinates ----
+  const across = await run(async () => {
+    const b = window.__b1
+    const e = b.engine
+    const music = b.programs.music()
+    await e.evaluate(music, false)
+    await e.play()
+    await new Promise((r) => setTimeout(r, 600))
+    let display = music.code
+    const bad = []
+    let sampled = 0
+    const sample = () => {
+      for (const m of e.playingMarks()) {
+        sampled++
+        const text = display.slice(m.span.from, m.span.to)
+        const okText = m.nodeId === 'kick.src' ? /^(sine|4)$/.test(text) : /^\d+$/.test(text)
+        if (!okText) bad.push({ nodeId: m.nodeId, text })
+      }
+    }
+    const run = async (ms) => { const t0 = performance.now(); while (performance.now() - t0 < ms) { sample(); await new Promise((r) => setTimeout(r, 15)) } }
+    await run(800)
+    // 1. the screen text is reprinted with a comment in front (as after a live number grew): setDisplay
+    const shifted = b.programs.shift(music, '// reprinted, longer text\n')
+    display = shifted.code
+    e.setDisplay(shifted)
+    await run(800)
+    // 2. a real re-evaluation to that text while playing
+    const r = await e.evaluate(shifted, true)
+    await run(1500)
+    // 3. the evaluated pattern text changes behind the screen's back: marks of that pattern are dropped
+    const changed = { code: shifted.code.replace('"sine*4"', '"sine*8"'), spans: shifted.spans.map((x) => ({ ...x, to: x.nodeId === 'kick.src' ? x.to + 0 : x.to })) }
+    e.setDisplay(changed)
+    const dropped = e.playingMarks().filter((m) => m.nodeId === 'kick.src').length
+    e.stop()
+    return { ok: r.ok, sampled, bad: bad.slice(0, 5), badCount: bad.length, droppedWhenTextChanged: dropped }
+  })
+  ok('marks stay on the right tokens (display coordinates) across setDisplay and a re-evaluation; dropped when the text changed', across.ok && across.sampled > 20 && across.badCount === 0 && across.droppedWhenTextChanged === 0, across)
+
+  // ---- gated voice: s("mic") plays and its gates are torn down ----
+  const gate = await run(async () => {
+    const b = window.__b1
+    const e = b.engine
+    await e.enableMic()
+    e.setVoiceMode('off')
+    await e.evaluate(b.programs.gate(), false)
+    await e.play()
+    let peak = 0
+    for (let i = 0; i < 60; i++) { peak = Math.max(peak, b.masterRms()); await new Promise((r) => setTimeout(r, 50)) }
+    const during = { events: e.debug.micStats.events, open: e.debug.micStats.open }
+    e.stop()
+    await new Promise((r) => setTimeout(r, 1200))
+    return { peak, during, after: { events: e.debug.micStats.events, open: e.debug.micStats.open, errors: e.debug.micStats.errors.length, skipped: e.debug.micStats.skipped } }
+  })
+  ok('s("mic") gate: events played, 0 gates left open after stop, 0 errors', gate.after.events >= 4 && gate.after.open === 0 && gate.after.errors === 0 && gate.peak > 0.005, gate)
 
   // ---- dispose ----
   const disp = await run(async () => {
@@ -336,9 +463,9 @@ try {
 }
 
 // Strudel logs every failed evaluation with console.error: the three deliberate bad programs above are expected.
-const expected = report.consoleErrors.filter((m) => /^(SyntaxError: Unexpected token|TypeError: s\(\.\.\.\)\.nosuchfn|Error: \[mini\] parse error)/.test(m))
+const expected = report.consoleErrors.filter((m) => /^(SyntaxError: Unexpected token|TypeError: s\(\.\.\.\)\.nosuchfn|Error: \[mini\] parse error|Error: boom lazily)/.test(m))
 const unexpected = report.consoleErrors.filter((m) => !expected.includes(m))
-ok('console clean (only the 3 deliberate evaluation errors)', expected.length === 3 && unexpected.length === 0 && report.pageErrors.length === 0, { expected: expected.length, unexpected, pageErrors: report.pageErrors })
+ok('console clean (only the 4 deliberate evaluation errors)', expected.length === 4 && unexpected.length === 0 && report.pageErrors.length === 0, { expected: expected.length, unexpected, pageErrors: report.pageErrors })
 await browser.close()
 const failed = Object.entries(report.checks).filter(([, v]) => !v.pass).map(([k]) => k)
 report.summary = { total: Object.keys(report.checks).length, failed }
