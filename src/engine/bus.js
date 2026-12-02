@@ -11,6 +11,14 @@
 export const toDb = (x) => (x > 1e-6 ? 20 * Math.log10(x) : -Infinity)
 
 /**
+ * Fixed master trim (linear gain, about -8 dB). A full trance mix summed to +3.5 dBFS and clipped the meters; the
+ * trim is applied to superdough's destinationGain, so it lowers the speakers, the meters and the recording alike
+ * and leaves the owner's code untouched. It is a headroom, not a volume control: the sound card volume stays the
+ * owner's. Measured: trance template peaks at below -3 dBFS.
+ */
+export const MASTER_TRIM = 0.4
+
+/**
  * @param {{ audioContext: AudioContext, getMaster: () => AudioNode | null | undefined }} options
  */
 export function createBus({ audioContext, getMaster }) {
@@ -46,6 +54,7 @@ export function createBus({ audioContext, getMaster }) {
     if (master && master !== tapped) {
       try { tapped?.disconnect(mixBus) } catch { /* already gone */ }
       master.connect(mixBus)
+      if (master.gain) master.gain.value = MASTER_TRIM // superdough rebuilds this node only in reset()
       tapped = master
     }
     return tapped !== null

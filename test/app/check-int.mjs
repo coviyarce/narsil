@@ -77,6 +77,19 @@ for (const scheme of ['light', 'dark']) {
     return best
   })
   check(`${scheme}: the screen shows playing marks`, marks > 0, `${marks} marks at best`)
+  // gain staging: ~6 dB of headroom, the trance template must not clip the master
+  const peakNow = await page.evaluate(async () => {
+    const bus = window.__narsil.engine.debug.bus
+    let peak = -Infinity
+    const t0 = performance.now()
+    while (performance.now() - t0 < 12000) {
+      const m = bus.meters()
+      peak = Math.max(peak, m.l.peak, m.r.peak)
+      await new Promise((r) => setTimeout(r, 8))
+    }
+    return peak
+  })
+  check(`${scheme}: the trance template peaks at -3 dBFS or lower`, peakNow <= -3, `${peakNow.toFixed(2)} dBFS`)
   check(`${scheme}: Play evaluated once`, (await evals()) === e0 + 1, `${e0} -> ${await evals()}`)
   check(`${scheme}: the scope is drawn`, await page.evaluate(() => !!document.querySelector('canvas')))
 
