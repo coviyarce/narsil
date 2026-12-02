@@ -100,6 +100,27 @@ describe('module details', () => {
     expect(piece.props.find((p) => p.name === 'level')).toMatchObject({ method: 'gain', live: true, primary: true })
   })
 
+  it('Mixer duck defaults match the engine, and the duck depth is a knob', () => {
+    const [piece] = mixer
+    expect(piece.props.find((p) => p.name === 'duckDepth').default).toBe(1)
+    expect(piece.props.find((p) => p.name === 'duckAttack').default).toBe(0.1)
+    expect(piece.props.find((p) => p.name === 'level')).toMatchObject({ label: 'Level', default: 1 })
+    expect(piece.macros).toEqual(['level', 'pan', 'duckDepth'])
+  })
+
+  it('Amp envelope prints all four stages together with the engine release default', () => {
+    const [piece] = ampenv
+    for (const name of ['attack', 'decay', 'sustain', 'release']) {
+      expect(piece.props.find((p) => p.name === name).primary).toBe(true)
+    }
+    expect(piece.props.find((p) => p.name === 'release').default).toBe(0.01)
+  })
+
+  it('Echo feedback stops at 0.95 and Filter envelope allows negative amounts', () => {
+    expect(echo[0].props.find((p) => p.name === 'feedback').max).toBe(0.95)
+    expect(filter[0].props.find((p) => p.name === 'envelope')).toMatchObject({ min: -9, max: 9, default: 0 })
+  })
+
   it('Echo mix and Space mix are the primary live controls', () => {
     expect(echo[0].props.find((p) => p.primary)).toMatchObject({ method: 'delay', live: true })
     expect(space[0].props.find((p) => p.primary)).toMatchObject({ method: 'room', live: true })

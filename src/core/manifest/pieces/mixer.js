@@ -16,14 +16,14 @@ export default [
       { name: 'pan', label: 'Pan', method: 'pan', type: 'number', min: 0, max: 1, step: 0.01, default: 0.5 },
       { name: 'postGain', label: 'Post gain', method: 'postgain', type: 'number', min: 0, max: 2, step: 0.01, default: 1 },
       { name: 'duckTarget', label: 'Duck target', method: 'duckorbit', type: 'trackref' },
-      { name: 'duckDepth', label: 'Duck depth', method: 'duckdepth', type: 'number', min: 0, max: 1, step: 0.01, default: 0.5 },
-      { name: 'duckAttack', label: 'Duck attack', method: 'duckattack', type: 'number', min: 0, max: 1, step: 0.01, default: 0.2, unit: 's' },
+      { name: 'duckDepth', label: 'Duck depth', method: 'duckdepth', type: 'number', min: 0, max: 1, step: 0.01, default: 1 },
+      { name: 'duckAttack', label: 'Duck attack', method: 'duckattack', type: 'number', min: 0, max: 2, step: 0.01, default: 0.1, unit: 's' },
       { name: 'orbit', label: 'Orbit', method: 'orbit', type: 'number', hidden: true }
     ],
     placement: 'on-track',
     glossary: 'Sets how loud the track is and where it sits between left and right. Ducking lowers another track each time this one plays, so the two do not fight.',
     example: 's("bd sd").gain(0.9).pan(0.3).postgain(1)',
-    macros: ['level', 'pan', 'duckTarget'],
+    macros: ['level', 'pan', 'duckDepth'],
     phase: '0.1',
     lifecycle: 'narsil'
   }
