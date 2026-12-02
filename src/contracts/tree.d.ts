@@ -45,6 +45,7 @@ export interface VoiceNode { type: 'voice'; id: string; mode: VoiceMode; props: 
 
 export interface ProjectMeta {
   name: string
+  nextId: number // monotonic id counter: node ids are never reused, even after a delete and an undo
   displayNames: Record<string, string> // node id -> name shown in the UI
   colors: Record<string, string>
   tags: Record<string, string[]> // node id -> ['kick'] etc., used by Perform (Kill kick)
