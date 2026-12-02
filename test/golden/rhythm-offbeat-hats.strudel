@@ -1,0 +1,4 @@
+setcpm(124/4)
+
+hats: s("~ hh ~ hh ~ hh ~ hh")
+  .gain(1).orbit(1)

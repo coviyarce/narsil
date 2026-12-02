@@ -1,0 +1,4 @@
+setcpm(124/4)
+
+kick: s("<[bd bd bd bd] [bd ~ ~ ~ bd ~ ~ ~ ~ bd ~ ~ bd ~ ~ ~] [~ ~ ~ ~]>")
+  .gain(1).orbit(1)
