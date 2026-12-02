@@ -163,3 +163,33 @@ describe('mock engine: recording', () => {
     expect(await blob.text()).toBe('mock')
   })
 })
+
+describe('mock engine: voice state, headphones, dispose', () => {
+  it('keeps the monitor Off until the headphone warning is acknowledged', () => {
+    const e = createMockEngine()
+    const seen = []
+    const off = e.onVoiceChange((s) => seen.push(s.mode))
+    e.setVoiceMode('full')
+    expect(e.voiceState()).toMatchObject({ mode: 'off', headphonesAcknowledged: false })
+    e.acknowledgeHeadphones()
+    expect(e.voiceState()).toMatchObject({ mode: 'full', headphonesAcknowledged: true })
+    expect(seen).toEqual(['off', 'full'])
+    off()
+    e.setVoiceMode('wet')
+    expect(seen).toHaveLength(2)
+  })
+  it('reports the microphone status and turns it off', async () => {
+    const e = createMockEngine()
+    await e.enableMic()
+    expect(e.voiceState().status).toBe('on')
+    e.disableMic()
+    expect(e.voiceState().status).toBe('off')
+    expect(createMockEngine({ micBlocked: true }).voiceState().status).toBe('off')
+  })
+  it('recordingExtension and dispose', () => {
+    const e = createMockEngine()
+    expect(e.recordingExtension()).toBe('webm')
+    e.dispose()
+    expect(e.calls.dispose).toHaveLength(1)
+  })
+})

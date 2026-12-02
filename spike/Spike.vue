@@ -161,7 +161,7 @@ async function onRecording(on) {
   }
 }
 async function micOn() { await ensureEngine(); await voice.enable(); if (voice.state.status === 'on') needHeadphones.value = true }
-function confirmHeadphones() { needHeadphones.value = false; monitorChoice.value = 'full'; voice.setMonitor('full') }
+function confirmHeadphones() { needHeadphones.value = false; monitorChoice.value = 'full'; voice.acknowledgeHeadphones(); voice.setMonitor('full') }
 function onMonitor(v) {
   if (v === 'full' && needHeadphones.value) return
   monitorChoice.value = v
@@ -271,8 +271,8 @@ const view = computed(() => {
 const statusValue = computed(() => `${status.value} ${program.tempo} BPM`)
 const statusAside = computed(() => `evals ${evals.value}`)
 const tapeText = computed(() => `${Math.floor(recSeconds.value / 60)}:${String(Math.floor(recSeconds.value % 60)).padStart(2, '0')}`)
-const inputOptions = computed(() => voiceState.inputs)
-const outputOptions = computed(() => voiceState.outputs)
+const inputOptions = computed(() => voiceState.inputs.map((d) => ({ value: d.id, label: d.label })))
+const outputOptions = computed(() => voiceState.outputs.map((d) => ({ value: d.id, label: d.label })))
 const monitorOptions = [{ value: 'off', label: 'Off' }, { value: 'wet', label: 'Wet only' }, { value: 'full', label: 'Full' }]
 
 onMounted(() => {

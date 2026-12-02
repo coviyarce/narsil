@@ -6,8 +6,14 @@
  * @returns {import('../contracts/engine').Engine & { calls: object, live: object, fireDevicesChange: () => void }}
  */
 export function createMockEngine(options = {}) {
-  const state = { booted: false, playing: false, recording: false, micOn: false }
+  const state = { booted: false, playing: false, recording: false, micOn: false, mode: 'off', requested: 'full', acked: false, disposed: false, status: 'off', message: '' }
   const listeners = new Set()
+  const voiceListeners = new Set()
+  /** @type {() => import('../contracts/engine').VoiceState} */
+  const voiceSnapshot = () => ({ status: /** @type {any} */ (state.status), mode: /** @type {any} */ (state.mode), headphonesAcknowledged: state.acked, ...(state.message ? { message: state.message } : {}) })
+  const emitVoice = () => { for (const cb of [...voiceListeners]) cb(voiceSnapshot()) }
+  // Full only after the headphone warning was confirmed (contract: acknowledgeHeadphones)
+  const applyMode = () => { state.mode = state.requested === 'full' && !state.acked ? 'off' : state.requested }
 
   const calls = {
     evaluate: [],
@@ -22,7 +28,10 @@ export function createMockEngine(options = {}) {
     setVoiceMode: [],
     setVoice: [],
     startRecording: [],
-    stopRecording: []
+    stopRecording: [],
+    disableMic: [],
+    acknowledgeHeadphones: [],
+    dispose: []
   }
   const live = {}
 
@@ -98,8 +107,16 @@ export function createMockEngine(options = {}) {
 
     async enableMic() {
       calls.enableMic.push({})
-      if (options.micBlocked) return { ok: false, blocked: true }
+      if (options.micBlocked) {
+        state.status = 'blocked'
+        state.message = 'The microphone is blocked for this site.'
+        emitVoice()
+        return { ok: false, blocked: true }
+      }
       state.micOn = true
+      state.status = 'on'
+      state.message = ''
+      emitVoice()
       return { ok: true }
     },
     async inputs() {
@@ -117,6 +134,9 @@ export function createMockEngine(options = {}) {
     },
     setVoiceMode(mode) {
       calls.setVoiceMode.push({ mode })
+      state.requested = mode
+      applyMode()
+      emitVoice()
     },
     setVoice(prop, value) {
       calls.setVoice.push({ prop, value })
@@ -129,6 +149,39 @@ export function createMockEngine(options = {}) {
       return () => {
         listeners.delete(cb)
       }
+    },
+
+    disableMic() {
+      calls.disableMic.push({})
+      state.micOn = false
+      state.status = 'off'
+      emitVoice()
+    },
+    acknowledgeHeadphones() {
+      calls.acknowledgeHeadphones.push({})
+      state.acked = true
+      applyMode()
+      emitVoice()
+    },
+    voiceState() {
+      return voiceSnapshot()
+    },
+    onVoiceChange(cb) {
+      voiceListeners.add(cb)
+      return () => {
+        voiceListeners.delete(cb)
+      }
+    },
+    recordingExtension() {
+      return /** @type {const} */ ('webm')
+    },
+    dispose() {
+      calls.dispose.push({})
+      state.disposed = true
+      state.playing = false
+      state.recording = false
+      listeners.clear()
+      voiceListeners.clear()
     },
 
     startRecording() {
