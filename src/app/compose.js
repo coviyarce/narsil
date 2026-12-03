@@ -11,11 +11,19 @@ import { print as printA6 } from '../core/print/index.js'
 import { trance } from '../core/snippets/templates.js'
 import { riser } from '../core/snippets/snippets.js'
 import { setState } from '../core/snippets/helpers.js'
+import { PUBLIC_BUILD } from './build.js'
+import sampleManifest from '../../samples/manifest.json'
 
 /** The 0.1 sample packs of the local mirror (docs/SAMPLES.md). A pack that is missing is reported and skipped. */
-export const SAMPLE_MAPS = ['uzu-drumkit', 'tidal-drum-machines', 'pad', 'breaks', 'piano', 'sonic-pi', 'meadowlark'].map(
-  (id) => `/samples/${id}/strudel.json`
-)
+const PACKS_0_1 = ['uzu-drumkit', 'tidal-drum-machines', 'pad', 'breaks', 'piano', 'sonic-pi', 'meadowlark']
+
+/** The strudel.json URLs to load: every 0.1 pack, or only the packs marked `public` in samples/manifest.json. */
+export function sampleMapsFor(/** @type {boolean} */ publicOnly) {
+  const isPublic = new Set(sampleManifest.packs.filter((p) => p.public === true).map((p) => p.id))
+  return PACKS_0_1.filter((id) => !publicOnly || isPublic.has(id)).map((id) => `/samples/${id}/strudel.json`)
+}
+
+export const SAMPLE_MAPS = sampleMapsFor(PUBLIC_BUILD)
 
 /** Wrap an engine so the store can use it before it has booted (boot happens on the first gesture). */
 function beforeBoot(/** @type {any} */ engine) {

@@ -11,8 +11,8 @@ Two classes:
 - **Clear licence.** A licence file, or an explicit licence statement from the author, that allows copying and
   redistribution. Credit lines are required where noted and are printed in the About dialog.
 - **No licence stated (private use only).** The source says nothing, or only says the files are free to download.
-  A mirror is a copy on a server, so these packs are kept on the tailnet only. **Resolve each one before any public
-  release of Narsil or its samples** (see "Before anything goes public" below).
+  A mirror is a copy on a server, so these packs are never part of the public build (`"public": false` in
+  `samples/manifest.json`). **Resolve each one before it can be added to it** (see "The public build" below).
 
 ## Clear licence
 
@@ -117,9 +117,15 @@ Two classes:
 | Meta Open Sound (facebookincubator) | CC0 piano and guitars (and CC BY 4.0 sound effects). No drums; the piano is a CC0 alternative to Salamander if the credit line is ever a problem. |
 | "Royalty-free" EDM and trance kick packs (MusicRadar SampleRadar, Markus Hakala's 500 kicks, MIDI Klowd trance kit, Hyperbits, Diode Eins and others) | Free to download and to use in music, but none of them states a licence that allows redistribution (search results and pages read 2026-12-02; the Hyperbits, Diode Eins and MIDI Klowd terms were not read in full). MusicRadar says "all we ask is that you don't re-distribute them". Hakala's 500 kicks (32 MB) were released through How To Make Electronic Music with the author's permission, with no formal licence text. A mirror is redistribution. |
 
-## Before anything goes public
+## The public build
 
-1. Replace each "no licence stated" pack with a pack that has a licence, or ask the maintainers (an issue on the
-   repository is enough to get a written answer) and record the reply here.
-2. Keep the credit lines of the CC BY, CC BY-SA and credit-required packs in the About dialog.
-3. Strudel itself is AGPL-3.0; that is a separate question, covered in PLAN.md section 9.2.
+The public build (`npm run build:public`, `VITE_NARSIL_PUBLIC=1`) loads only the packs marked `"public": true` in
+`samples/manifest.json`: uzu-drumkit (Unlicense), switchangel/pad and switchangel/breaks (Unlicense), the piano
+(CC BY 3.0, credited in About), the Sonic Pi samples (CC0) and the Meadowlark kickmess kicks (CC0). Its About dialog
+lists only those packs. The other packs stay in the private build.
+
+To make another pack public: get a licence that allows redistribution (a licence file, or an answer from the
+maintainers recorded here), then set `"public": true` for it. VCSL (CC0) is clear and could be flipped; it is not
+loaded by the app yet.
+
+Strudel itself is AGPL-3.0-or-later, and so is Narsil's own code (see `LICENSE`).

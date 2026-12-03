@@ -27,7 +27,17 @@ function drumTrack(manifest, program, { displayName, token, on, kit = '', tags =
   return { program: p, trackId: r.trackId }
 }
 
-/** Kick on a Roland TR-909: a bass drum on every beat, tagged kick so Perform can kill it. */
+/**
+ * House kick: Sonic Pi's `bd_haus` (CC0), a bass drum on every beat, tagged kick so Perform can kill it. It plays in
+ * the public build too, which is why the trance template uses it.
+ */
+export function kickHaus(manifest, program, opts = {}) {
+  return drumTrack(manifest, program, {
+    displayName: opts.displayName ?? 'House kick', token: 'bd_haus', on: FOUR_ON_FLOOR, tags: ['kick']
+  })
+}
+
+/** Kick on a Roland TR-909 (tidal-drum-machines, not in the public build): a bass drum on every beat, tagged kick. */
 export function kick909(manifest, program, opts = {}) {
   return drumTrack(manifest, program, {
     displayName: opts.displayName ?? '909 kick', token: 'bd', on: FOUR_ON_FLOOR, kit: 'RolandTR909', tags: ['kick']
@@ -41,9 +51,9 @@ export function kick808(manifest, program, opts = {}) {
   })
 }
 
-/** Closed hats on the offbeat eighths, from the 909 kit. */
+/** Closed hats on the offbeat eighths, the `hh` of uzu-drumkit (Unlicense). */
 export function hats(manifest, program, opts = {}) {
-  return drumTrack(manifest, program, { displayName: opts.displayName ?? 'Hats', token: 'hh', on: OFFBEAT_EIGHTHS, kit: 'RolandTR909' })
+  return drumTrack(manifest, program, { displayName: opts.displayName ?? 'Hats', token: 'hh', on: OFFBEAT_EIGHTHS })
 }
 
 /** Clap on beats 2 and 4, from the default bank. */
@@ -148,8 +158,10 @@ export function riser(manifest, program, opts = {}) {
  * `build(manifest, program, { displayName? })` returns { program, trackId }.
  */
 export const snippets = [
-  { id: 'kick-909', meta: { name: '909 kick', tags: ['kick'], macros: [] }, build: kick909 },
-  { id: 'kick-808', meta: { name: '808 kick', tags: ['kick'], macros: [] }, build: kick808 },
+  { id: 'kick-haus', meta: { name: 'House kick', tags: ['kick'], macros: [] }, build: kickHaus },
+  // The 909 and 808 come from tidal-drum-machines, which has no clear licence: `public: false` hides them in the public build.
+  { id: 'kick-909', meta: { name: '909 kick', tags: ['kick'], macros: [], public: false }, build: kick909 },
+  { id: 'kick-808', meta: { name: '808 kick', tags: ['kick'], macros: [], public: false }, build: kick808 },
   { id: 'hats', meta: { name: 'Hats', tags: [], macros: [] }, build: hats },
   { id: 'clap', meta: { name: 'Clap', tags: [], macros: [] }, build: clap },
   {

@@ -171,7 +171,7 @@ describe('About', () => {
     expect(text()).toContain('Covi-pi-1 Design')
     expect(text()).toContain('CC BY 4.0')
     expect(document.body.querySelector('[data-agpl]').textContent).toContain('AGPL-3.0-or-later')
-    expect(document.body.querySelector('[data-source-policy]').textContent).toContain('available on request')
+    expect(document.body.querySelector('[data-source-policy]').textContent).toContain('coviyarce/narsil')
   })
 
   it('renders the licence file content, and shows the build when given', () => {

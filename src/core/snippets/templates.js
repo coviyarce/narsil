@@ -6,7 +6,7 @@
 
 import { createProgram } from '../tree/index.js'
 import { manifest as defaultManifest } from '../manifest/index.js'
-import { acidSaw, hats, kick909, riser, subBass } from './snippets.js'
+import { acidSaw, hats, kickHaus, riser, subBass } from './snippets.js'
 import { addMaster, live, num, pieceOn, pin, put, setName } from './helpers.js'
 
 /**
@@ -22,7 +22,7 @@ export function trance(manifest = defaultManifest) {
 
   const acid = acidSaw(manifest, p, { displayName: 'acid' })
   p = acid.program
-  const kick = kick909(manifest, p, { displayName: 'kick' })
+  const kick = kickHaus(manifest, p, { displayName: 'kick' })
   p = kick.program
   const kickMixer = pieceOn(p, manifest, kick.trackId, 'mixer').id
   p = put(p, manifest, kickMixer, 'duckTarget', { t: 'track', ref: acid.trackId })

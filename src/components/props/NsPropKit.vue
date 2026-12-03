@@ -5,6 +5,7 @@ import { computed, ref, unref } from 'vue'
 import { CpButton, CpLink, CpSelect } from '@coviyarce/covi-pi-1-design'
 import manifestDefault from '../../core/manifest/index.js'
 import { print } from '../../core/print/index.js'
+import { PUBLIC_BUILD } from '../../app/build.js'
 
 const props = defineProps({
   /** The manifest property (type 'kit', with options { value, label }). */
@@ -16,13 +17,15 @@ const props = defineProps({
   store: { type: Object, required: true },
   /** Full URL of this property's documentation. */
   docsHref: { type: String, default: '' },
-  pinned: { type: Boolean, default: false }
+  pinned: { type: Boolean, default: false },
+  /** The public build hides the kits marked `public: false` (they come from packs without a clear licence). */
+  publicBuild: { type: Boolean, default: PUBLIC_BUILD }
 })
 
 const manifest = computed(() => props.store.manifest ?? manifestDefault)
 const label = computed(() => props.prop.label)
 const options = computed(() =>
-  (props.prop.options ?? []).map((o) => (typeof o === 'string' ? { value: o, label: o || 'None' } : { value: o.value, label: o.label }))
+  (props.prop.options ?? []).filter((o) => !(props.publicBuild && o?.public === false) || String(o.value) === current.value).map((o) => (typeof o === 'string' ? { value: o, label: o || 'None' } : { value: o.value, label: o.label }))
 )
 const current = computed(() => String(props.value?.v ?? props.prop.default ?? ''))
 const currentLabel = computed(() => options.value.find((o) => String(o.value) === current.value)?.label ?? (current.value || 'None'))

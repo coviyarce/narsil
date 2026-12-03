@@ -38,7 +38,7 @@ describe('NsPalette', () => {
     const titles = wrapper.findAll('.cp-accordion__header').map((h) => h.text())
     expect(titles).toEqual(['Instruments and kits', 'Change the pattern', 'Shape the sound', 'Space', 'Mix'])
     const first = wrapper.find('[data-group="Instruments and kits"]').findAll('.cp-key').map((k) => k.text())
-    expect(first.slice(0, 8)).toEqual(['909 kick', '808 kick', 'Hats', 'Clap', 'Acid saw', 'Sub bass', 'Pad', 'Riser'])
+    expect(first.slice(0, 9)).toEqual(['House kick', '909 kick', '808 kick', 'Hats', 'Clap', 'Acid saw', 'Sub bass', 'Pad', 'Riser'])
     expect(first).toContain('Drum')
   })
 

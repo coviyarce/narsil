@@ -42,7 +42,7 @@ describe('the trance template (PLAN 3.6)', () => {
   })
 
   it('prints the kick, ducking the acid track, and the muted riser', () => {
-    expect(code).toContain(`kick: s("bd bd bd bd").bank('RolandTR909')`)
+    expect(code).toContain(`kick: s("bd_haus bd_haus bd_haus bd_haus")`)
     expect(code).toContain(`.duckorbit("1").duckdepth(0.8).orbit(2)`)
     expect(code).toContain(`_riser: s("white*16")`)
   })
@@ -104,8 +104,8 @@ describe('invariants (PLAN 3.6)', () => {
   })
 
   it('6: patterns in double quotes, names in single quotes', () => {
-    expect(code).toContain(`.bank('RolandTR909')`)
-    expect(code).toContain(`s("bd bd bd bd")`)
+    expect(code).toContain(`.s('supersaw')`)
+    expect(code).toContain(`s("bd_haus bd_haus bd_haus bd_haus")`)
     expect(code).not.toMatch(/bank\("/)
     expect(code).not.toMatch(/\.s\("/m) // a synth wave is a name
   })

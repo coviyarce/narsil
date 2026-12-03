@@ -7,6 +7,7 @@
       "title": "uzu-drumkit",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "Unlicense",
         "quote": "This is free and unencumbered software released into the public domain.",
@@ -30,6 +31,7 @@
       "title": "tidal-drum-machines",
       "since": "0.1",
       "class": "unstated",
+      "public": false,
       "licence": {
         "id": "none",
         "quote": "No LICENSE file and no licence field on the GitHub repository (geikha/tidal-drum-machines, and the older ritchse/tidal-drum-machines). The README only says: \"A huge collection of Drum Machines for SuperDirt and Tidal\". The sounds are recordings of commercial drum machines.",
@@ -129,6 +131,7 @@
       "title": "switchangel/pad",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "Unlicense",
         "quote": "This is free and unencumbered software released into the public domain.",
@@ -152,6 +155,7 @@
       "title": "switchangel/breaks",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "Unlicense",
         "quote": "This is free and unencumbered software released into the public domain.",
@@ -175,6 +179,7 @@
       "title": "piano (Salamander Grand)",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "CC-BY-3.0",
         "quote": "License: CC-by <http://creativecommons.org/licenses/by/3.0/> Author: Alexander Holm (felixroos/dough-samples README, section piano; source https://archive.org/details/SalamanderGrandPianoV3)",
@@ -199,6 +204,7 @@
       "title": "Sonic Pi samples",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "CC0-1.0",
         "quote": "The samples prefixed with `arovane_` have been kindly donated by Uwe Zahn (Arovane) under a Creative Commons 0 license. ... All other samples in this directory are from http://freesound.org and have also been placed in the public domain via the Creative Commons 0 License: http://creativecommons.org/publicdomain/zero/1.0/ (sonic-pi-net/sonic-pi, etc/samples/README.md). The README links each sample to its freesound page.",
@@ -227,6 +233,7 @@
       "title": "Meadowlark kickmess kicks",
       "since": "0.1",
       "class": "clear",
+      "public": true,
       "licence": {
         "id": "CC0-1.0",
         "quote": "All samples and presets found in this repo are licensed under the Creative Commons Zero (CC0) license. (BillyDM/meadowlark-factory-library README and LICENSE)",
@@ -256,6 +263,7 @@
       "title": "VCSL (percussion and a few melodic sets)",
       "since": "0.2",
       "class": "clear",
+      "public": false,
       "licence": {
         "id": "CC0-1.0",
         "quote": "LICENSE: CC0 general-purpose (sgossner/VCSL, Virtual Community Sample Library; also stated in Strudel's own prebake.mjs)",
@@ -310,6 +318,7 @@
       "title": "garden (mot4i)",
       "since": "0.2",
       "class": "clear",
+      "public": false,
       "licence": {
         "id": "custom-attribution",
         "quote": "You are free to use, share, and adapt the samples, as long as you credit the source. (mot4i/garden README; no LICENSE file, no GitHub licence field)",
@@ -333,6 +342,7 @@
       "title": "Dirt-Samples",
       "since": "0.2",
       "class": "unstated",
+      "public": false,
       "licence": {
         "id": "none",
         "quote": "No LICENSE file and no licence field on tidalcycles/Dirt-Samples. The README says only: \"Set of samples used in SuperDirt and the TidalCycles tutorials.\" Origins are mixed and mostly undocumented.",
@@ -356,6 +366,7 @@
       "title": "mridangam (mrid)",
       "since": "0.2",
       "class": "clear",
+      "public": false,
       "licence": {
         "id": "CC-BY-SA-4.0",
         "quote": "Samples (c) Arthur Carabott 2022. Performer: Harishankar V Menon. Shared under a creative commons attribution share-alike license. (yaxu/mrid README; version 4.0 per felixroos/dough-samples README)",
@@ -379,6 +390,7 @@
       "title": "uzu-wavetables",
       "since": "0.2",
       "class": "unstated",
+      "public": false,
       "licence": {
         "id": "none",
         "quote": "No LICENSE file on tidalcycles/uzu-wavetables. The README credits Adventure Kid (AKWF-FREE, which is CC0) for the wt_vgame single-cycle waveforms and does not state the origin of the others.",
