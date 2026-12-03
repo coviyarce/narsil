@@ -62,13 +62,18 @@ function toggleState(kind, event) {
   props.store.dispatch('setTrackState', { trackId: props.track.id, state: next }, event?.shiftKey ? { atNextBar: true } : {})
 }
 const select = (id) => props.store.select(id)
+/** A press on the strip's name or on its empty area selects the track (and opens its notes in the Editor). */
+function onArea(e) {
+  if (e.target?.closest?.('button, input, select, textarea, a, [role="slider"], [role="spinbutton"]')) return
+  select(props.track.id)
+}
 </script>
 
 <template>
-  <CpChassis as="section" class="ns-strip" :label="`${name} track`" :data-track="track.id">
+  <CpChassis as="section" class="ns-strip" :label="`${name} track`" :data-track="track.id" :data-selected="selectedId === track.id || undefined" @click="onArea">
     <template #header>
       <div class="ns-strip__head">
-        <h3 class="ns-strip__name">{{ name }}</h3>
+        <h3 class="ns-strip__name"><button type="button" class="ns-strip__select" :aria-pressed="selectedId === track.id" :aria-label="`Select ${name}`" @click="select(track.id)">{{ name }}</button></h3>
         <CpStatusLight :text="word" :status="light" size="sm" live />
       </div>
     </template>
@@ -133,6 +138,11 @@ const select = (id) => props.store.select(id)
 <style>
 .ns-strip__head { display: flex; align-items: center; justify-content: space-between; gap: var(--cp-space-3); flex-wrap: wrap; }
 .ns-strip__name { margin: 0; font-size: var(--cp-text-h3, 1.125rem); color: var(--cp-ink); font-family: var(--cp-font-mono, monospace); }
+.ns-strip__select { all: unset; cursor: pointer; border-radius: 4px; padding-inline: 2px; }
+.ns-strip__select:hover { text-decoration: underline; }
+.ns-strip__select:focus-visible { outline: var(--cp-focus-width, 2px) solid var(--cp-focus); outline-offset: 2px; }
+.ns-strip__select[aria-pressed='true'] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.ns-strip[data-selected] { box-shadow: 0 0 0 2px var(--cp-blue-graphic); }
 .ns-strip__row { display: flex; align-items: center; gap: var(--cp-space-4); flex-wrap: wrap; }
 .ns-strip__row + .ns-strip__row { margin-top: var(--cp-space-3); }
 .ns-strip__keys { display: flex; gap: var(--cp-space-2); }
