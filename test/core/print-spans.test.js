@@ -87,7 +87,9 @@ for (const [name, g] of Object.entries(goldens)) {
         for (const s of dedup) {
           const p = piece.props.find((x) => x.name === s.prop)
           const text = code.slice(s.from, s.to)
-          expect(text.replace(/^\./, '').startsWith(`${p.method}(`), text).toBe(true)
+          // a Notes property written as note names prints note(...) instead of n(...) (src/core/print/notes.js)
+          const method = p.type === 'notes' && text.startsWith('note(') ? 'note' : p.method
+          expect(text.replace(/^\./, '').startsWith(`${method}(`), text).toBe(true)
           expect(text.endsWith(')')).toBe(true)
         }
       }

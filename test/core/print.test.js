@@ -296,3 +296,29 @@ describe('values', () => {
     expect(code).toContain('kick: silence')
   })
 })
+
+describe('Notes: n() with degrees, note() with note names (docs/NOTES-UX.md)', () => {
+  const build = (src) => {
+    const b = new Build()
+    b.track('notes', 'lead')
+    b.set('lead', 'notes', 'notes', mini(src)).set('lead', 'notes', 'key', name('g:minor'))
+    return print(b.p, manifest).code
+  }
+  it('prints degrees as n("…").scale(key)', () => {
+    expect(build('0 2 ~ 4')).toContain(`lead: n("0 2 ~ 4").scale('g:minor')`)
+  })
+  it('prints note names as note("…") and drops the key, whatever the case', () => {
+    const code = build('g3 Bb3 ~ e3')
+    expect(code).toContain('lead: note("g3 Bb3 ~ e3")')
+    expect(code).not.toContain('.scale(')
+    expect(build('<[c4 ~] [db4 ~]>')).toContain('note("<[c4 ~] [db4 ~]>")')
+  })
+  it('keeps the spans: the note() method belongs to the notes property', () => {
+    const b = new Build()
+    b.track('notes', 'lead')
+    b.set('lead', 'notes', 'notes', mini('g3 a3'))
+    const { code, spans } = print(b.p, manifest)
+    const at = code.indexOf('note(')
+    expect(spans.some((s) => s.prop === 'notes' && s.from <= at && s.to > at)).toBe(true)
+  })
+})

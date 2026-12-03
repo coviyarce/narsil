@@ -60,3 +60,30 @@ body { margin: 0; }
   .ns-perform__status { margin: 0; min-height: 0; }
   .ns-perform__empty { max-width: 16ch; font-size: 0.8rem; }
 }
+
+/* The work area: a thin rail with the Tree and Palette toggle (Ctrl or Cmd+B), then the left and centre columns.
+   Folded, the left column and its splitter handle are not shown and the centre takes the whole width. */
+.ns-work { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--cp-space-1); height: 100%; min-height: 0; }
+.ns-rail { display: flex; flex-direction: column; align-items: center; padding-block-start: var(--cp-space-2); }
+.ns-rail__toggle {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--cp-radius-key);
+  background: var(--cp-key); color: var(--cp-ink); cursor: pointer; box-shadow: 0 1px 0 var(--cp-key-shadow, transparent);
+}
+.ns-rail__toggle:focus-visible { outline: var(--cp-focus-width) solid var(--cp-focus); outline-offset: 2px; }
+.ns-work__split { min-height: 0; }
+.ns-left { height: 100%; }
+.ns-work.is-left-collapsed > .ns-work__split > .cp-splitter__pane--first,
+.ns-work.is-left-collapsed > .ns-work__split > .cp-splitter__handle { display: none; }
+.ns-work.is-left-collapsed > .ns-work__split > .cp-splitter__pane--second { flex: 1 1 100%; }
+
+/* The detail pane (Editor or Inspector). The Editor fills it: no card inside a card, the roll takes the height. */
+.ns-detail__head { display: flex; align-items: center; justify-content: space-between; gap: var(--cp-space-3); flex-wrap: wrap; }
+.ns-detail__track { text-transform: none; letter-spacing: 0.02em; color: var(--cp-ink); }
+.ns-detail.is-editor { height: 100%; grid-template-rows: auto minmax(0, 1fr); align-content: stretch; box-sizing: border-box; }
+.ns-main .cp-splitter__pane:has(> .ns-detail.is-editor) { overflow: hidden; padding-block-end: var(--cp-space-2); }
+.ns-detail__tools { flex: 1 1 auto; min-width: 0; }
+.ns-detail__tools:empty { display: none; }
+.ns-detail.is-editor .ns-detail__head { flex-wrap: nowrap; }
+.ns-main .cp-splitter__pane:has(> .ns-detail.is-editor) { padding: var(--cp-space-2) var(--cp-space-3); }
+.ns-detail__switch { flex: none; }
+.ns-detail.is-editor .ns-detail__head > .ns-pane__title { flex: none; white-space: nowrap; }

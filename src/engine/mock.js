@@ -23,6 +23,7 @@ export function createMockEngine(options = {}) {
     play: [],
     stop: [],
     audition: [],
+    queryNotes: [],
     enableMic: [],
     setInput: [],
     setOutput: [],
@@ -103,6 +104,11 @@ export function createMockEngine(options = {}) {
     },
     playheads() {
       return {}
+    },
+
+    queryNotes(src, opts) {
+      calls.queryNotes.push({ src, ...opts })
+      return mockQueryNotes(src, opts)
     },
 
     async audition(printed, bars = 1) {
@@ -203,4 +209,65 @@ export function createMockEngine(options = {}) {
   }
 
   return engine
+}
+
+// ---------------------------------------------------------------- a small stand-in for queryNotes
+
+const MOCK_MODES = { major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10] }
+const LETTER = { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }
+
+/** MIDI of a note name ('bb3', 'G'); octave 3 when it has none. */
+function mockMidi(/** @type {string} */ word) {
+  const m = /^([a-g])(#|b|s)?(-?\d+)?$/i.exec(word)
+  if (!m) return null
+  const acc = m[2] === '#' || m[2] === 's' ? 1 : m[2] === 'b' ? -1 : 0
+  return 12 * (Number(m[3] ?? 3) + 1) + LETTER[m[1].toLowerCase()] + acc
+}
+
+/**
+ * The mock's queryNotes: one line of words a cycle ("0 2 ~ 4", note names too), "<a b c>" (one word a cycle),
+ * "<[..] [..]>" (one bar a cycle), followed by any number of .add("k") or .sub("k") with a constant k. Only the
+ * major and minor modes. Anything else is refused, as the real engine refuses what it cannot follow.
+ * @param {string} src
+ * @param {{ cycles: number, stepsPerBar: number, key: string }} opts
+ * @returns {import('../contracts/engine').NotesQuery}
+ */
+export function mockQueryNotes(src, { cycles = 1, stepsPerBar = 16, key = '' } = /** @type {any} */ ({})) {
+  const total = cycles * stepsPerBar
+  const empty = () => new Array(total).fill(null)
+  const fail = (/** @type {string} */ reason) => ({ ok: false, reason, steps: empty(), midi: empty() })
+  const m = /^\s*"([^"]*)"((?:\.(?:add|sub)\("-?\d+"\))*)\s*$/.exec(String(src))
+  if (!m) return fail('The mock reads a quoted pattern with .add("k") or .sub("k") only.')
+  let offset = 0
+  for (const c of m[2].matchAll(/\.(add|sub)\("(-?\d+)"\)/g)) offset += (c[1] === 'add' ? 1 : -1) * Number(c[2])
+  const text = m[1].trim()
+  if (/[*!@?,:{}()/.]/.test(text)) return fail('The mock does not read repeats, chords or groups.')
+  /** @type {string[][]} one list of words per cycle of the pattern */
+  let bars
+  const alt = /^<(.*)>$/.exec(text)
+  if (alt) {
+    const inner = alt[1].trim()
+    bars = inner.startsWith('[') ? [...inner.matchAll(/\[([^\]]*)\]/g)].map((b) => b[1].trim().split(/\s+/)) : inner.split(/\s+/).map((w) => [w])
+  } else bars = [text.split(/\s+/)]
+  const km = /^([a-g])(#|b)?:(major|minor)$/i.exec(key)
+  const steps = empty()
+  const midi = empty()
+  for (let c = 0; c < cycles; c++) {
+    const words = bars[c % bars.length]
+    words.forEach((w, k) => {
+      if (w === '~' || w === '-') return
+      const at = c * stepsPerBar + Math.floor((k * stepsPerBar) / words.length)
+      if (/^-?\d+$/.test(w)) {
+        const d = Number(w) + offset
+        steps[at] = d
+        if (km) {
+          const iv = MOCK_MODES[/** @type {'major' | 'minor'} */ (km[3].toLowerCase())]
+          const root = 48 + LETTER[/** @type {keyof typeof LETTER} */ (km[1].toLowerCase())] + (km[2] === '#' ? 1 : km[2] === 'b' ? -1 : 0)
+          const o = Math.floor(d / 7)
+          midi[at] = root + 12 * o + iv[d - 7 * o]
+        }
+      } else midi[at] = mockMidi(w)
+    })
+  }
+  return { ok: true, steps, midi }
 }

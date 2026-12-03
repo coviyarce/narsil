@@ -19,6 +19,7 @@
 import seed from '../manifest/seed.json'
 import { defaultValue, tracksOf } from '../tree/nodes.js'
 import { rhythmText } from './rhythm.js'
+import { printsNoteNames } from './notes.js'
 import { Writer } from './writer.js'
 
 /** @typedef {import('../../contracts/tree').Program} Program */
@@ -294,6 +295,8 @@ function groupEntries(/** @type {any} */ ctx, /** @type {Piece} */ piece, /** @t
     if (value.t === 'track' && !ctx.tracks.has(value.ref)) continue
     if (prop.primary || value.t === 'live' || !equalsDefault(value, prop)) out.push({ prop, value })
   }
+  // Notes written as note names print note("...") and play as they are: the key is not printed (notes.js).
+  if (out.some((e) => e.prop.type === 'notes' && printsNoteNames(e.value))) return out.filter((e) => e.prop.type !== 'scale')
   return out
 }
 
@@ -305,7 +308,8 @@ function printModule(/** @type {any} */ ctx, /** @type {Piece} */ piece, /** @ty
       const bare = isHead && i === 0 && prop === piece.props[0]
       w.wrap(node.id, 'function', prop.name, () => {
         if (!bare) w.leaf('.', 'punctuation', node.id, prop.name)
-        w.leaf(/** @type {string} */ (prop.method), 'function', node.id, prop.name)
+        const method = prop.type === 'notes' && printsNoteNames(value) ? 'note' : /** @type {string} */ (prop.method)
+        w.leaf(method, 'function', node.id, prop.name)
         w.leaf('(', 'punctuation', node.id, prop.name)
         printValue(ctx, value, node.id, prop.name, indent, track, prop.step)
         w.leaf(')', 'punctuation', node.id, prop.name)
