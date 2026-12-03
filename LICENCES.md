@@ -1,6 +1,6 @@
 # Sample licences
 
-Narsil mirrors free sample packs onto the owner's own server (decision 4 in PLAN.md). This file records, for each
+Narsil mirrors free sample packs onto the owner's own server (a project decision). This file records, for each
 pack, where it came from, the exact commit that is mirrored, and the licence text found. It is generated from
 research on 2026-12-02 and kept next to `samples/manifest.json`, which holds the same data in machine form.
 `scripts/mirror-samples.sh` copies this file to `samples/LICENCES.md` on the share and writes a `LICENCE.txt` into

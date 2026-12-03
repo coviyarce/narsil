@@ -27,7 +27,7 @@ drums and piano are silent.
 Narsil ships no audio. The mirror script downloads free sample packs at pinned commits, and
 [LICENCES.md](LICENCES.md) records the licence of each one. The public build loads only packs with a clear licence:
 uzu-drumkit, switchangel pad and breaks (Unlicense), the Sonic Pi samples and the Meadowlark kicks (CC0), and the
-Salamander Grand Piano (CC BY 3.0, credited in the About dialog). More in [docs/SAMPLES.md](docs/SAMPLES.md).
+Salamander Grand Piano (CC BY 3.0, credited in the About dialog). Licences per pack are in [LICENCES.md](LICENCES.md).
 
 ## Licence
 
@@ -38,4 +38,4 @@ modified copy as a service, you must offer your users its source.
 The interface is built with the [Covi-pi-1 Design system](https://coviyarce.github.io/covi-pi-1/) by Luis Carlos
 Covilla Yarce, CC BY 4.0 (a copy of the package used is in `vendor/`).
 
-Project notes and the plan are in [PLAN.md](PLAN.md) and `docs/`.
+Design notes are in `docs/` (lifecycle, research, Phase 0 notes). The internal planning documents that some code comments cite (PLAN.md, NOTES-UX.md, SAMPLES.md) are kept privately; the comments describe the behaviour well enough on their own.
