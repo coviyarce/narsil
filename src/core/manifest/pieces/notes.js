@@ -13,11 +13,11 @@ export default [
     label: 'Notes',
     icon: 'music',
     props: [
-      { name: 'notes', label: 'Notes', method: 'n', docs: '/reference/#n', type: 'pattern', primary: true, default: '0 2 4 7' },
+      { name: 'notes', label: 'Notes', method: 'n', docs: '/reference/#n', type: 'notes', primary: true, default: '0 2 4 7' },
       { name: 'key', label: 'Key', method: 'scale', docs: '/learn/tonal/#scalename', type: 'scale', primary: true, default: 'g:minor' }
     ],
     placement: 'new-track',
-    glossary: 'A melody track made of notes. Type the notes as numbers, where 0 is the first note of the key, or pick them on the piano. The key decides which notes are allowed, so every note fits the scale.',
+    glossary: 'A melody track made of notes. Click the grid to put a note on a step, or press piano keys to write them one after another. The notes are named, and the key decides which ones are allowed, so every note fits the scale.',
     example: 'n("0 2 4 7").scale("g:minor")',
     macros: ['key'],
     phase: '0.1',

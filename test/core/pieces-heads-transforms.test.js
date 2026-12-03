@@ -102,7 +102,7 @@ describe('head and transform details', () => {
   })
 
   it('Notes prints n with a pattern and the key as a scale', () => {
-    expect(notes[0].props.map((p) => [p.method, p.type])).toEqual([['n', 'pattern'], ['scale', 'scale']])
+    expect(notes[0].props.map((p) => [p.method, p.type])).toEqual([['n', 'notes'], ['scale', 'scale']])
     expect(notes[0].props[0]).toMatchObject({ primary: true, default: '0 2 4 7' })
     expect(notes[0].props[1].default).toBe('g:minor')
   })
