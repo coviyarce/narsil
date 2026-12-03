@@ -166,6 +166,28 @@ const inField = (t) => !!t?.closest?.('input, textarea, select, [contenteditable
 /** Places where a letter key already means something: the Tree's type-ahead, menus, lists, sliders, dialogs. */
 const ownsLetters = (t) => !!t?.closest?.('[role="tree"], [role="menu"], [role="listbox"], [role="combobox"], [role="slider"], [role="spinbutton"], [role="dialog"], [role="grid"], .cp-piano, .ns-editor')
 const NOTE_KEYS = new Set([...KEYMAP, 'z', 'x'])
+const isNoteKey = (e) => !e.ctrlKey && !e.metaKey && !e.altKey && e.key.length === 1 && NOTE_KEYS.has(e.key.toLowerCase())
+
+/** Pass a note key on to the Editor and move the focus there. */
+function toEditor(e) {
+  if (!editor.value?.handleKey(e)) return false
+  e.preventDefault()
+  editor.value.focus()
+  return true
+}
+
+// A Tree row clicked with the pointer selects its track and shows the Editor: a note key typed next goes to the
+// Editor, not to the Tree's type-ahead. Once the Tree is used with other keys (arrows), letters are the Tree's again.
+let treeByPointer = false
+const onPointerDown = (e) => { treeByPointer = !!e.target?.closest?.('[role="tree"]') }
+function onKeydownCapture(e) {
+  if (!e.target?.closest?.('[role="tree"]')) return
+  if (!isNoteKey(e)) {
+    treeByPointer = false
+    return
+  }
+  if (treeByPointer && showEditor.value && toEditor(e)) e.stopPropagation()
+}
 function onKeydown(e) {
   // Ctrl or Cmd+B: fold or unfold the Tree and Palette, from anywhere.
   if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
@@ -175,11 +197,10 @@ function onKeydown(e) {
   }
   // A note key while the Editor shows and the focus is on something that does not use letters (the track's tile,
   // a strip, the page): the piano roll takes it and the focus, so one click on a track and typing writes notes.
-  if (!e.ctrlKey && !e.metaKey && !e.altKey && !e.defaultPrevented && showEditor.value && e.key.length === 1 && NOTE_KEYS.has(e.key.toLowerCase()) && !inField(e.target) && !ownsLetters(e.target)) {
-    if (editor.value?.handleKey(e)) {
-      e.preventDefault()
-      editor.value.focus()
-    }
+  // Only from where the user picks a track (the Rack, the detail pane, the page itself), never from Perform or the top bar.
+  const fromTrackPick = e.target === document.body || !!e.target?.closest?.('.ns-rack, .ns-detail, main#main') && !e.target.closest('.ns-perform, .ns-oled')
+  if (!e.defaultPrevented && showEditor.value && isNoteKey(e) && fromTrackPick && !inField(e.target) && !ownsLetters(e.target)) {
+    toEditor(e)
     return
   }
   if (!(e.ctrlKey || e.metaKey) || e.altKey || inField(e.target)) return
@@ -192,8 +213,16 @@ function onKeydown(e) {
     say(store.redo().refused ?? 'Redid the change.')
   }
 }
-onMounted(() => window.addEventListener('keydown', onKeydown))
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
+onMounted(() => {
+  window.addEventListener('keydown', onKeydown)
+  window.addEventListener('keydown', onKeydownCapture, true)
+  window.addEventListener('pointerdown', onPointerDown, true)
+})
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeydown)
+  window.removeEventListener('keydown', onKeydownCapture, true)
+  window.removeEventListener('pointerdown', onPointerDown, true)
+})
 </script>
 
 <template>
