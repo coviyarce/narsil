@@ -20,6 +20,8 @@ export interface VoiceState {
   message?: string // plain-language reason for blocked / notfound / error
 }
 
+export interface NotesQuery { steps: (number | null)[]; midi: (number | null)[]; ok: boolean; reason?: string }
+
 export interface Levels { left: number; right: number } // dBFS, -Infinity when silent
 
 export interface AudioDevice { id: string; label: string }
@@ -53,6 +55,13 @@ export interface Engine {
   levels(): Levels
   /** Playhead per track node id, 0..15 within the bar, -1 when stopped. */
   playheads(): Record<string, number>
+
+  // ---- notes (the piano roll) ----
+  /** Which note sounds on each step of a Notes pattern, sampled through Strudel. `src` is the pattern expression
+   *  (a quoted mini-notation string, optionally followed by .add("…"), .sub("…") and other value methods); numbers are
+   *  degrees of `key`. `steps` holds the degree per step (null for a rest or a note name), `midi` the MIDI note
+   *  per step (null for a rest). Works before boot. */
+  queryNotes(src: string, opts: { cycles: number; stepsPerBar: number; key: string }): NotesQuery
 
   // ---- audition (Palette) ----
   /** Play a snippet for one bar on its own, or preview a piece on a track for one bar without changing the tree. */

@@ -7,8 +7,9 @@
 //   atNextCycle(fn, { visual: true })  fire 50 ms before the HEARD boundary and gate nothing. The default is the
 //                             swap kind: fn runs ~0.5 s early and every evaluate() it makes lands exactly on the boundary.
 //   debug                     handles for tests (repl, bus, voice, haps, evaluation counter, last boundary)
-import { Pattern, State, TimeSpan, setTime } from '@strudel/core'
+import { Pattern, State, TimeSpan, n as nControl, noteToMidi, setTime } from '@strudel/core'
 import { mini } from '@strudel/mini'
+import '@strudel/tonal' // registers .scale(), which queryNotes needs before the first boot
 import { transpiler } from '@strudel/transpiler'
 import { webaudioRepl, webaudioOutput } from '@strudel/webaudio'
 import { getAudioContext } from 'superdough'
@@ -19,6 +20,7 @@ import { createRecorder, extensionFor } from './recorder.js'
 import { createVoice, registerMicSound } from './voice.js'
 import { createSnapshot, locateError, identsFromStack, toDisplaySpan } from './snapshot.js'
 import { setLive as writeLive, sliderValues } from './live.js'
+import { createQueryNotes } from './notes.js'
 
 const VISUAL_LEAD = 0.05 // atNextCycle(fn, { visual: true }) fires this long before the HEARD boundary
 // Swaps: Strudel queries events up to ~0.3 s before they sound (clock look-ahead 0.2 s + latency 0.1 s), so a
@@ -293,6 +295,9 @@ export function createEngine({ sampleMaps = ['/samples/uzu-drumkit/strudel.json'
       }
       return out
     },
+
+    // ---- notes (the piano roll): pure pattern queries, no audio, so it works before boot ----
+    queryNotes: createQueryNotes({ mini, n: nControl, noteToMidi }),
 
     /** The Printed on screen (after a live reprint); playingMarks maps into it. Defaults to the last evaluated one. */
     setDisplay(printed) { display = printed },
