@@ -237,6 +237,17 @@ function withDangling(track) {
 }
 
 /** Every golden: name -> { build(), mode? }. The file is test/golden/<name>.strudel. */
+/** Notes as written by the piano roll: degrees in key print n().scale(); note names print note() and no key. */
+function notesNames() {
+  const b = new Build().tempo(140)
+  b.track('notes', 'lead')
+  b.set('lead', 'notes', 'notes', mini('0 2 4 ~ 6 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~')).set('lead', 'notes', 'key', name('g:minor'))
+  b.add('lead', 'synth')
+  b.track('notes', 'arp')
+  b.set('arp', 'notes', 'notes', mini('<[g3 bb3 e3 ~] [c4 db4 ~ ~]>')).set('arp', 'notes', 'key', name('g:minor'))
+  return b.p
+}
+
 export const goldens = {
   'trance': { build: trance, mode: 'display' },
   'trance-export': { build: trance, mode: 'export' },
@@ -248,5 +259,6 @@ export const goldens = {
   'rhythm-sixteen-irregular': { build: rhythmSixteen },
   'rhythm-three-bars': { build: rhythmTwoBars },
   'live-sliders': { build: liveSliders },
-  'duck': { build: duck }
+  'duck': { build: duck },
+  'notes-names': { build: notesNames }
 }

@@ -1,0 +1,8 @@
+setcpm(140/4)
+
+lead: n("0 2 4 ~ 6 ~ ~ ~ ~ ~ ~ ~ ~ ~ ~ ~").scale('g:minor')
+  .s('sawtooth')
+  .gain(1).orbit(1)
+
+arp: note("<[g3 bb3 e3 ~] [c4 db4 ~ ~]>")
+  .gain(1).orbit(2)
