@@ -11,7 +11,7 @@ function patternSource(node, manifest) {
   for (const def of piece?.props ?? []) {
     const v = node.props?.[def.name]
     if (v?.t === 'mini') return v.src
-    if (!v && def.type === 'pattern' && typeof def.default === 'string') return def.default
+    if (!v && (def.type === 'pattern' || def.type === 'notes') && typeof def.default === 'string') return def.default
   }
   return ''
 }
