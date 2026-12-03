@@ -1,6 +1,7 @@
 // Diagnosis of the Notes editing path in the real app (before the piano-roll rework). Run in the Playwright pod:
 //   npm run build && cp -r <samples> dist/samples && scripts/check-pod.sh test/app/diag-notes.mjs narsil-roll-ci dist
-// Reproduces each complaint on the trance template: select the acid track, open its notes, try to type.
+// Reproduces each complaint on the trance template: select the acid track, open its notes, try to type. It targets the app
+// as it was before the piano roll (main at 8d715a6) and is kept as the record of the diagnosis in docs/NOTES-UX.md.
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
 
