@@ -1,0 +1,67 @@
+/* Density and large screens for the Narsil shell. Layout and sizes only; every colour and surface is a Covi-pi-1 token.
+
+   Density: Compact is the default (data-density on <html>, set by the top bar's toggle and by the no-flash script in
+   app/index.html). The DS density tokens already shrink --cp-target (32 px), --cp-control (36 px) and --cp-control-pad;
+   here the key unit and the knobs follow. The DS has no xs size for a key or a knob, so these are app-level values on
+   the DS tokens (--cp-unit, --cp-knob-size). Pointer targets stay at 24 px or more (WCAG 2.5.8); coarse pointers get
+   the 44 px targets back. */
+[data-density="compact"] { --cp-unit: 48px; }
+@media (pointer: coarse) {
+  [data-density="compact"] { --cp-target: 44px; --cp-control: 48px; --cp-control-pad: 24px; --cp-unit: 56px; }
+}
+[data-density="compact"] .ns-perform { --cp-unit: 48px; margin-block: var(--cp-space-1); }
+[data-density="compact"] .ns-perform.cp-chassis { gap: 0; padding-block: var(--cp-space-2) var(--cp-space-3); }
+[data-density="compact"] .cp-knob { --cp-knob-size: 32px; gap: 2px; }
+[data-density="compact"] .cp-encoder { --cp-knob-size: 40px; }
+[data-density="compact"] .cp-knob__housing { width: calc(var(--cp-knob-size) + 14px); height: calc(var(--cp-knob-size) + 14px); }
+[data-density="compact"] .ns-perform .cp-transport__bar { grid-template-columns: repeat(5, 56px); }
+[data-density="compact"] .ns-perform .cp-transport { gap: var(--cp-space-1); }
+[data-density="compact"] .ns-perform__row { gap: var(--cp-space-2) var(--cp-space-4); }
+[data-density="compact"] .ns-perform__status { margin: 0; min-height: 0; }
+[data-density="compact"] .ns-perform__empty { max-width: 16ch; font-size: 0.8rem; }
+[data-density="compact"] .ns-rack__list { gap: var(--cp-space-3); }
+[data-density="compact"] .ns-strip__row { gap: var(--cp-space-3); }
+[data-density="compact"] .ns-strip__row + .ns-strip__row { margin-top: var(--cp-space-2); }
+[data-density="compact"] .ns-strip__knobs { gap: var(--cp-space-2); }
+[data-density="compact"] .ns-strip__name { font-size: var(--cp-text-body, 1rem); }
+
+/* The Tree's toolbar keys keep room for "Duplicate" on one line at the compact key unit. */
+.ns-tree__key { --cp-key-w: 52px; padding-inline: 1px; }
+.ns-tree__key .cp-key__label { font-size: 11px; letter-spacing: -0.02em; }
+
+/* The top bar's density toggle sits with the other actions. */
+.ns-topbar-density { flex: none; }
+
+/* Number field (the Inspector's exact entry). The input never gets narrower than its figures: 100 Hz must read "100",
+   not "1" (issue #44). The row wraps when the cell cannot hold stepper, field and stepper, and in a narrow cell the
+   input takes the whole first row with the steppers under it. */
+.ns-prop-number { container-type: inline-size; }
+.ns-prop-number .cp-number-field__row { flex-wrap: wrap; gap: var(--cp-space-1); }
+.ns-prop-number .cp-number-field__row > .cp-input { flex: 1 1 8ch; min-width: 8ch; }
+@container (max-width: 9.5rem) {
+  .ns-prop-number .cp-number-field__row > .cp-input { order: -1; flex-basis: 100%; }
+}
+
+/* Taller screens (1000 px and up): the OLED shows more lines. */
+@media (min-height: 1000px) {
+  .ns-oled .ns-code__scroll { max-height: 32vh; }
+}
+
+/* Large screens (1920 px wide and up: 2K and larger). The columns start wider (ShellView), the Rack shows its strips
+   in a responsive grid, the Inspector keeps all knobs of a piece in one row (NsInspector), the Palette shows more keys
+   per row (NsPalette), and sections get the roomier gaps of the DS space scale. */
+@media (min-width: 1920px) {
+  .ns-main { padding: var(--cp-space-3) var(--cp-space-3) 0; }
+  .ns-perform { margin: var(--cp-space-3); }
+  .ns-pane { gap: var(--cp-space-3); }
+  .ns-oled { gap: var(--cp-space-4); }
+  .ns-rack { gap: var(--cp-space-4); }
+  .ns-rack__list { grid-template-columns: repeat(auto-fill, minmax(22rem, 1fr)); gap: var(--cp-space-4); align-items: start; }
+  .ns-strip__row + .ns-strip__row { margin-top: var(--cp-space-3); }
+  [data-density="compact"] .ns-rack__list { gap: var(--cp-space-4); }
+}
+
+/* Large and tall (a 2K screen, 1920x1200 and up): a bigger code font and more lines on the OLED. */
+@media (min-width: 1920px) and (min-height: 1200px) {
+  .ns-oled .ns-code__scroll { font-size: 14px; max-height: 44vh; }
+}

@@ -237,6 +237,7 @@ const drop = () => run(store.drop(), 'DROP at the next bar.')
       <CpEncoder
         v-if="tempo"
         label="BPM"
+        size="sm"
         :model-value="tempo.bpm"
         :step="1"
         :big-step="10"
@@ -262,6 +263,7 @@ const drop = () => run(store.drop(), 'DROP at the next bar.')
       <div @pointerdown.capture="beginDrag">
         <CpKnob
           label="DJ filter"
+          size="sm"
           :model-value="djf"
           :min="0"
           :max="1"

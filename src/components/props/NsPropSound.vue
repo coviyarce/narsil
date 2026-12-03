@@ -95,6 +95,7 @@ async function audition() {
         :model-value="index"
         :label="label"
         hide-label
+        size="sm"
         :detents="n"
         :format="labelAt"
         color="blue"

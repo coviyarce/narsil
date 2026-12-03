@@ -72,7 +72,7 @@ function summary(p) {
         <CpLink v-if="piece.docs" :href="href(piece.docs)" external>Docs<span class="ns-sr-only"> for {{ piece.label }}</span></CpLink>
       </p>
     </header>
-    <div class="ns-inspector__props">
+    <div class="ns-inspector__props" :style="{ '--ns-n': visible.length, '--ns-np': visible.length + (pad ? 1 : 0) }">
       <template v-for="p in visible" :key="p.name">
         <component
           :is="editorFor(p.type)"
@@ -118,7 +118,20 @@ function summary(p) {
   .ns-inspector__glossary { font-size: 0.875rem; line-height: 1.4; }
 }
 .ns-inspector__code { font-family: var(--cp-font-mono, monospace); }
-.ns-inspector__props { display: grid; grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr)); gap: var(--cp-space-4, 16px); }
+.ns-inspector__props { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: var(--cp-space-4, 16px); }
+/* From 1920 px wide every property of a piece sits in one row when each cell can keep 6.5rem; otherwise it wraps. */
+@media (min-width: 1920px) {
+  .ns-inspector__props {
+    gap: var(--cp-space-4, 16px) var(--cp-space-3, 12px);
+    grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, calc((100% - (var(--ns-n, 1) - 1) * var(--cp-space-3, 12px)) / var(--ns-n, 1))), 1fr));
+  }
+}
+/* From 2200 px the XY pad joins the row as one more cell. */
+@media (min-width: 2200px) {
+  .ns-inspector__props {
+    grid-template-columns: repeat(auto-fit, minmax(max(6.5rem, calc((100% - (var(--ns-np, 1) - 1) * var(--cp-space-3, 12px)) / var(--ns-np, 1))), 1fr));
+  }
+}
 .ns-prop__label { font-weight: 600; }
 .ns-prop__value { margin-inline-start: var(--cp-space-2, 8px); }
 .ns-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

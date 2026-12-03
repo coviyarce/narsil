@@ -259,6 +259,9 @@ async function focusFilter(text) {
   root.value?.querySelector('input')?.focus()
 }
 defineExpose({ openInfo, focusFilter })
+
+/** Keys per row in a group: 3 in the narrow left column, 5 where it is wide (a 2K or larger screen). */
+const keyColumns = typeof innerWidth === 'number' && innerWidth >= 1920 ? 5 : 3
 </script>
 
 <template>
@@ -269,7 +272,7 @@ defineExpose({ openInfo, focusFilter })
     <CpAccordion v-else v-model="shown" :items="groups" :heading-level="3">
       <template #panel="{ item }">
         <div class="ns-palette__group" :data-group="item.id" @focusin="onFocusin(item, $event)">
-          <CpKeyPanel :keys="keysOf(item)" :columns="3" semantics="grid" :label="item.title" @press="onPress" />
+          <CpKeyPanel :keys="keysOf(item)" :columns="keyColumns" semantics="grid" :label="item.title" @press="onPress" />
         </div>
       </template>
     </CpAccordion>

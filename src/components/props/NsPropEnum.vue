@@ -78,11 +78,13 @@ function write(v) {
         :options="options"
         :label="label"
         hide-label
+        size="sm"
         color="blue"
         @update:model-value="write"
       />
     </div>
     <CpSelect
+      size="sm"
       v-else
       :model-value="current"
       :options="options"
