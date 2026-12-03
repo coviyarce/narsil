@@ -98,6 +98,8 @@ function write(root, mode) {
 .ns-prop__title { margin: 0; color: var(--cp-ink); }
 .ns-prop__value { font-weight: 600; font-variant-numeric: tabular-nums; }
 .ns-prop__code { font-family: var(--cp-font-mono, monospace); }
-.ns-prop__pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: var(--cp-space-2, 8px); }
+/* The root select keeps room for "C#" plus its chevron; a minmax(0, ...) column squeezed it to blank. */
+.ns-prop__pair { display: grid; grid-template-columns: minmax(9ch, 1fr) minmax(14ch, 2fr); gap: var(--cp-space-2, 8px); }
+.ns-prop__pair :deep(select) { min-inline-size: 0; text-overflow: clip; }
 .ns-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 </style>
