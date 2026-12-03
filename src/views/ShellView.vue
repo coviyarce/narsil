@@ -20,11 +20,16 @@ const props = defineProps({
 })
 const { store, engine, manifest, print } = props.app
 
-const outer = ref(66) // left and centre columns | OLED column (about 34 percent)
-const inner = ref(26) // Tree and Palette (about 230 px at 1366) | Rack and Inspector
+// Starting sizes by screen. Up to 1919 px wide: the 0.1 split (Tree and Palette about 230 px at 1366). From 1920 px
+// (a 2K or larger screen) the left column and the OLED column take a larger share, so the panes use the space.
+const vw = typeof innerWidth === 'number' ? innerWidth : 1366
+const vh = typeof innerHeight === 'number' ? innerHeight : 900
+const wide = vw >= 1920
+const outer = ref(66) // left and centre columns | OLED column (34 percent: about 650 px at 1920, 870 at 2560)
+const inner = ref(wide ? 27 : 26) // Tree and Palette | Rack and Inspector
 const left = ref(50)
 // Rack (top) | Inspector (bottom). On a short screen (up to 900 px) the Inspector gets 60 percent: its knobs need the room.
-const centre = ref(typeof innerHeight === 'number' && innerHeight <= 900 ? 40 : 55)
+const centre = ref(vh <= 900 ? 40 : vh >= 1200 ? 50 : 38)
 const recording = ref(false)
 
 const program = computed(() => store.program.value)

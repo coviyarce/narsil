@@ -59,6 +59,7 @@ async function audition() {
       </template>
     </p>
     <CpSelect
+      size="sm"
       :model-value="current"
       :options="options"
       :label="label"

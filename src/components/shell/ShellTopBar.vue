@@ -2,13 +2,14 @@
 // The top bar: brand, the Project button (dialog), the Voice button (panel with its status light), the command palette
 // (Ctrl or Cmd K, handled by CpCommandPalette) and About. The dialogs are owned here; "add a piece" is handed up.
 import { computed, onBeforeUnmount, ref } from 'vue'
-import { CpTopBar, CpStatusLight, CpButton, CpCommandPalette } from '@coviyarce/covi-pi-1-design'
+import { CpTopBar, CpStatusLight, CpButton, CpCommandPalette, CpSegmentedControl } from '@coviyarce/covi-pi-1-design'
 import { Mic, Command, FolderOpen, Info } from 'lucide-vue-next'
 import NsVoicePanel from '../voice/NsVoicePanel.vue'
 import NsProjectDialog from '../project/NsProjectDialog.vue'
 import NsAbout from '../project/NsAbout.vue'
 import { createCommands } from '../project/NsCommands.js'
 import { STATUS_LIGHT, STATUS_WORD } from '../voice/voiceText.js'
+import { applyDensity, readDensity } from '../../app/density.js'
 
 const props = defineProps({
   store: { type: Object, required: true },
@@ -43,6 +44,17 @@ function onSelect(item) {
   if (!res.ok) emit('say', res.message)
 }
 
+// Comfortable or Compact: data-density on <html> plus localStorage (src/app/density.js); the default is Compact.
+const DENSITY_OPTIONS = [
+  { value: 'comfortable', label: 'Comfortable' },
+  { value: 'compact', label: 'Compact' }
+]
+const density = ref(readDensity())
+function onDensity(value) {
+  density.value = applyDensity(value)
+  emit('say', `${density.value === 'compact' ? 'Compact' : 'Comfortable'} density.`)
+}
+
 const voice = ref(props.engine.voiceState?.() ?? { status: 'off' })
 const off = props.engine.onVoiceChange?.((s) => { voice.value = s })
 onBeforeUnmount(() => off?.())
@@ -59,6 +71,16 @@ onBeforeUnmount(() => off?.())
       <CpButton size="sm" :icon-start="Command" aria-label="Open command palette (Control or Command K)" @click="paletteOpen = true">
         Ctrl K
       </CpButton>
+      <CpSegmentedControl
+        class="ns-topbar-density"
+        legend="Density"
+        hide-legend
+        size="sm"
+        name="ns-density"
+        :options="DENSITY_OPTIONS"
+        :model-value="density"
+        @update:model-value="onDensity"
+      />
       <CpButton size="sm" variant="tertiary" :icon-start="Info" @click="aboutOpen = true">About</CpButton>
     </template>
   </CpTopBar>

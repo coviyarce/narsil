@@ -76,12 +76,14 @@ function write(root, mode) {
     </p>
     <div class="ns-prop__pair">
       <CpSelect
+        size="sm"
         :model-value="rootValue"
         :options="rootOptions"
         :label="`${label} root`"
         @update:model-value="(r) => write(r, modeValue)"
       />
       <CpSelect
+        size="sm"
         :model-value="modeValue"
         :options="modeOptions"
         :label="`${label} mode`"

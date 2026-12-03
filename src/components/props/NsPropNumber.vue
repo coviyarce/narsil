@@ -104,6 +104,7 @@ onBeforeUnmount(endDrag)
         :step="knobStep(range)"
         :label="label"
         hide-label
+        size="sm"
         :format="knobFormat"
         :color="isLive ? 'green' : 'blue'"
         @update:model-value="onKnob"
@@ -113,6 +114,7 @@ onBeforeUnmount(endDrag)
       :model-value="current"
       :label="`${label} value`"
       hide-label
+      size="sm"
       :min="range.min"
       :max="range.max"
       :step="range.step ?? 1"
