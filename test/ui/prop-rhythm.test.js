@@ -61,13 +61,13 @@ describe('NsPropRhythm', () => {
   it('shows one row named after the token, 16 steps, no Mute or Solo, and the caption', () => {
     setup()
     expect(wrapper.findAll('[role="row"]').length).toBe(2) // header + one track
-    expect(wrapper.find('.cp-seq__track-name').text()).toBe('bd')
+    expect(wrapper.find('.cp-seq__track-name').text()).toBe('bd_haus')
     expect(stepKeys().length).toBe(16)
     expect(wrapper.find('.cp-seq__mute').exists()).toBe(false)
     expect(wrapper.find('.cp-seq__solo').exists()).toBe(false)
     expect(wrapper.text()).not.toMatch(/Mute|Solo/)
     expect(wrapper.find('[data-testid="count"]').text()).toBe('4 of 16 steps on')
-    expect(stepKeys()[0].attributes('aria-label')).toBe('bd, step 1')
+    expect(stepKeys()[0].attributes('aria-label')).toBe('bd_haus, step 1')
   })
 
   it('a step toggle dispatches one setProp with the right steps', async () => {
@@ -81,7 +81,7 @@ describe('NsPropRhythm', () => {
     expect(args.prop).toBe('rhythm')
     expect(args.value.t).toBe('rhythm')
     expect(args.value.bars).toBe(1)
-    expect(args.value.token).toBe('bd')
+    expect(args.value.token).toBe('bd_haus')
     expect(args.value.steps).toEqual(Array.from({ length: 16 }, (_, i) => i % 4 === 0 || i === 1))
     expect(rhythmOf(store, drum.id).steps[1]).toBe(true)
     expect(wrapper.find('[data-testid="count"]').text()).toBe('5 of 16 steps on')
@@ -147,7 +147,7 @@ describe('NsPropRhythm', () => {
   it('changing the token keeps the steps and renames the row', async () => {
     const { store, drum, dispatch } = setup()
     const select = wrapper.find('select')
-    expect([...select.element.options].map((o) => o.value)).toEqual(['bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd', 'sh', 'cb', 'tb'])
+    expect([...select.element.options].map((o) => o.value)).toEqual(['bd_haus', 'bd', 'sd', 'hh', 'oh', 'cp', 'rim', 'lt', 'mt', 'ht', 'cr', 'rd', 'sh', 'cb', 'tb'])
     await select.setValue('sd')
     await settle()
     expect(dispatch).toHaveBeenCalledTimes(1)

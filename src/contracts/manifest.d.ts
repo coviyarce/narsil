@@ -25,7 +25,7 @@ export interface Prop {
   default?: unknown
   curve?: 'lin' | 'log' // the knob's mapping; the code always holds the real value
   unit?: 'Hz' | 's' | 'dB' | '%' | ''
-  options?: (string | { value: string | number; label: string })[]
+  options?: (string | { value: string | number; label: string; public?: boolean })[]
   live?: boolean // may print as slider(v, min, max) and change without evaluation
   xy?: 'x' | 'y' // pairs with another property on an XY pad
   hidden?: boolean // printed but not shown (the automatic orbit)

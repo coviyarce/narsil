@@ -121,8 +121,8 @@ describe('span details', () => {
   it('classifies a pattern, a name and a function', () => {
     const t = print(goldens.trance.build(), manifest)
     const text = (s) => t.code.slice(s.from, s.to)
-    expect(t.spans.some((s) => s.kind === 'pattern' && text(s) === '"bd bd bd bd"')).toBe(true)
-    expect(t.spans.some((s) => s.kind === 'name' && text(s) === "'RolandTR909'")).toBe(true)
+    expect(t.spans.some((s) => s.kind === 'pattern' && text(s) === '"bd_haus bd_haus bd_haus bd_haus"')).toBe(true)
+    expect(t.spans.some((s) => s.kind === 'name' && text(s) === "'supersaw'")).toBe(true)
     expect(t.spans.some((s) => s.kind === 'function' && text(s) === 'lpf')).toBe(true)
     expect(t.spans.some((s) => s.kind === 'label' && text(s) === '_riser')).toBe(true)
     const e = print(goldens['trance-export'].build(), manifest, 'export')

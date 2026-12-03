@@ -12,6 +12,7 @@ import { addPiece, createProgram, findNode, tracksOf } from '../../core/tree/ind
 import { freezeInDev } from '../../core/tree/immutable.js'
 import { snippets } from '../../core/snippets/index.js'
 import { print } from '../../core/print/index.js'
+import { PUBLIC_BUILD } from '../../app/build.js'
 
 const props = defineProps({
   /** A store: program, state.selection, dispatch, select, engine and optionally manifest. */
@@ -21,11 +22,14 @@ const props = defineProps({
   /** Defaults to store.engine. Only audition(printed, bars) is used. */
   engine: { type: Object, default: undefined },
   /** Documentation base; when omitted, Varda is tried and strudel.cc is the fallback. */
-  docsBase: { type: String, default: undefined }
+  docsBase: { type: String, default: undefined },
+  /** The public build hides the snippets that need sample packs without a clear licence (meta.public === false). */
+  publicBuild: { type: Boolean, default: PUBLIC_BUILD }
 })
 
 const GROUPS = ['Instruments and kits', 'Rhythm and notes', 'Change the pattern', 'Shape the sound', 'Space', 'Mix']
 const SNIPPET_GLOSSARY = {
+  'kick-haus': 'A ready-made kick track: a house bass drum on every beat.',
   'kick-909': 'A ready-made kick track: a bass drum on every beat, from the Roland TR-909 kit.',
   'kick-808': 'A ready-made kick track: a bass drum on every beat, from the Roland TR-808 kit.',
   hats: 'A ready-made hi-hat track: closed hats on the offbeats.',
@@ -87,6 +91,7 @@ const entries = computed(() => {
   const program = programNow()
   const out = []
   for (const s of snippets) {
+    if (props.publicBuild && s.meta.public === false) continue
     out.push({
       id: `snippet:${s.id}`, kind: 'snippet', snippet: s, group: GROUPS[0], label: s.meta.name,
       glossary: SNIPPET_GLOSSARY[s.id] ?? 'A ready-made track.', fn: '', aliases: [], docs: '', reason: ''

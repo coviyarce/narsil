@@ -1,4 +1,7 @@
 // Documentation links open Varda's copy of the Strudel site when it is reachable, strudel.cc otherwise (PLAN 3.4).
+// The public build never probes Varda (a private mirror): it goes straight to strudel.cc.
+
+import { PUBLIC_BUILD } from '../../app/build.js'
 
 export const VARDA = /** @type {import('../../contracts/manifest').DocsBase} */ ('https://varda.covilabs.com')
 export const STRUDEL = /** @type {import('../../contracts/manifest').DocsBase} */ ('https://strudel.cc')
@@ -29,7 +32,7 @@ export function resetDocsBase() {
  */
 export function pickDocsBase(opts = {}) {
   const doFetch = opts.fetchImpl ?? (typeof fetch === 'function' ? fetch : null)
-  if (typeof window === 'undefined' || !doFetch) return Promise.resolve(STRUDEL)
+  if (PUBLIC_BUILD || typeof window === 'undefined' || !doFetch) return Promise.resolve(STRUDEL)
   if (cached) return cached
   const timeoutMs = opts.timeoutMs ?? 1500
   cached = (async () => {

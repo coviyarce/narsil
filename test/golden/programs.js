@@ -123,7 +123,7 @@ function trance() {
   b.add('acid', 'drive').set('acid', 'drive', 'level', num(0.7)).set('acid', 'drive', 'type', name('diode'))
 
   b.track('drum', 'kick')
-  b.set('kick', 'drum', 'rhythm', rhythm('bd', [0, 4, 8, 12])).set('kick', 'drum', 'kit', name('RolandTR909'))
+  b.set('kick', 'drum', 'rhythm', rhythm('bd_haus', [0, 4, 8, 12]))
   b.set('kick', 'mixer', 'duckTarget', { t: 'track', ref: b.get('acid').id }).set('kick', 'mixer', 'duckDepth', num(0.8))
 
   b.track('notes', 'bass')
@@ -138,7 +138,7 @@ function trance() {
     .set('bass', 'filter', 'filterSustain', num(0.2))
 
   b.track('drum', 'hats')
-  b.set('hats', 'drum', 'rhythm', rhythm('hh', [2, 6, 10, 14])).set('hats', 'drum', 'kit', name('RolandTR909'))
+  b.set('hats', 'drum', 'rhythm', rhythm('hh', [2, 6, 10, 14]))
 
   b.track('drum', 'riser')
   b.set('riser', 'drum', 'rhythm', { t: 'raw', src: '"white*16"' }).state('riser', 'mute')

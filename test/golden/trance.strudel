@@ -7,7 +7,7 @@ acid: n("<0 4 0 9 7>*16".sub("7").add("<7 [7 6] 5 [5 6]>")).scale('g:minor')
   .distort(1).distortvol(0.7).distorttype('diode')
   .gain(1).orbit(1)
 
-kick: s("bd bd bd bd").bank('RolandTR909')
+kick: s("bd_haus bd_haus bd_haus bd_haus")
   .gain(1).duckorbit("1").duckdepth(0.8).orbit(2)
 
 bass: n("-14".add("<7 [7 6] 5 [<5 -2> 6]>")).scale('g:minor').segment(16)
@@ -15,7 +15,7 @@ bass: n("-14".add("<7 [7 6] 5 [<5 -2> 6]>")).scale('g:minor').segment(16)
   .lpf(100).lpq(2).lpenv(slider(5, 0, 9)).lpdecay(0.12).lpsustain(0.2)
   .gain(1).orbit(3)
 
-hats: s("~ hh ~ hh ~ hh ~ hh").bank('RolandTR909')
+hats: s("~ hh ~ hh ~ hh ~ hh")
   .gain(1).orbit(4)
 
 _riser: s("white*16")

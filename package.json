@@ -1,6 +1,7 @@
 {
   "name": "narsil",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "version": "0.0.1",
   "description": "Narsil: a visual music workstation over Strudel, built with the Covi-pi-1 Design system. Work in progress.",
   "type": "module",
@@ -9,6 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "publish": "npm run build && ln -sfn /site/samples dist/samples && ./scripts/publish.sh narsil dist",
+    "build:public": "VITE_NARSIL_PUBLIC=1 vite build --outDir dist-public",
+    "publish:public": "npm run build:public && ln -sfn /site/samples-public dist-public/samples && ./scripts/publish.sh narsil-public dist-public",
     "test": "vitest run",
     "typecheck": "tsc -p jsconfig.json"
   },

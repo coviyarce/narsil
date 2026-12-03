@@ -31,8 +31,8 @@ export default [
         default: '',
         options: [
           { value: '', label: 'None' },
-          { value: 'RolandTR909', label: 'Roland TR-909' },
-          { value: 'RolandTR808', label: 'Roland TR-808' }
+          { value: 'RolandTR909', label: 'Roland TR-909', public: false },
+          { value: 'RolandTR808', label: 'Roland TR-808', public: false }
         ]
       },
       { name: 'variation', label: 'Variation', method: 'n', docs: '/reference/#n', type: 'number', min: 0, max: 15, step: 1, default: 0 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Mirror the free sample packs listed in samples/manifest.json into <dest>.
 #
-#   scripts/mirror-samples.sh <dest> [--tier 0.1|0.2|all] [--only id,id] [--force]
+#   scripts/mirror-samples.sh <dest> [--tier 0.1|0.2|all] [--only id,id] [--public] [--force]
 #                                    [--cache DIR] [--url-prefix /samples] [--list]
 #
 # For each pack it fetches the pinned commit (blobless shallow fetch, so only the audio
@@ -37,6 +37,7 @@ ap = argparse.ArgumentParser(prog='mirror-samples.sh')
 ap.add_argument('dest', nargs='?')
 ap.add_argument('--tier', default='0.1', help='0.1 (default), 0.2 or all')
 ap.add_argument('--only', default='', help='comma separated pack ids (ignores the pack tier, but --tier still picks the subset of a partial pack)')
+ap.add_argument('--public', action='store_true', help='only the packs marked "public": true in the manifest (the clearly licensed ones)')
 ap.add_argument('--force', action='store_true', help='rebuild packs even when up to date')
 ap.add_argument('--cache', default=os.environ.get('NARSIL_SAMPLES_CACHE') or os.path.join(
     os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache'), 'narsil-samples'))
@@ -59,6 +60,8 @@ for x in only:
 
 def selected():
     for p in manifest['packs']:
+        if args.public and p.get('public') is not True:
+            continue
         if only:
             if p['id'] in only:
                 yield p
@@ -240,7 +243,7 @@ PLAN = {'map': plan_map, 'files': plan_files, 'machines': plan_machines}
 def licence_text(pack, commit):
     L = pack['licence']
     cls = ('Clear licence' if pack['class'] == 'clear'
-           else 'No licence stated: private (tailnet) use only. Resolve before anything is made public.')
+           else 'No licence stated: private use only. Not part of the public build.')
     return '\n'.join([
         'Pack:     %s' % pack['title'],
         'Source:   https://github.com/%s' % pack['repo'],

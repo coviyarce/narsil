@@ -219,7 +219,7 @@ const roadmap = [
 
     <footer class="foot">
       <p><a href="/spike/">Phase 0 spike: real Strudel, the voice channel, scope and recording →</a></p>
-      <p>This page still uses a small Web Audio stand-in; the spike above runs real Strudel. Built with the Covi-pi-1 Design system. Strudel is AGPL-3.0. Tailnet only.</p>
+      <p>This page still uses a small Web Audio stand-in; the spike above runs real Strudel. Built with the Covi-pi-1 Design system. Strudel is AGPL-3.0, so Narsil is too: the source is on GitHub (coviyarce/narsil).</p>
     </footer>
   </main>
 </template>

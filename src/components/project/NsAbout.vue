@@ -7,13 +7,20 @@
 // Props:  modelValue  whether the dialog is open (v-model)
 //         version     e.g. '0.1.0' (optional)
 //         commit      the build's commit hash (optional)
-//         sourceUrl   a link to the source, when there is one (optional; the policy text is always shown)
+//         sourceUrl   the link to the source (default: the GitHub repository)
 //         licences    the licence text to show instead of the bundled files (tests)
+//         publicBuild list only the sample packs the public build loads (default: the build flag)
 // Events: update:modelValue
 import { computed } from 'vue'
 import { CpButton, CpDialog } from '@coviyarce/covi-pi-1-design'
 import rootLicences from '../../../LICENCES.md?raw'
 import { creditLines, renderMarkdown } from './mdLite.js'
+import { publicLicenceMarkdown } from './publicLicences.js'
+import sampleManifest from '../../../samples/manifest.json'
+import { PUBLIC_BUILD } from '../../app/build.js'
+
+/** Where the complete source of Narsil lives (AGPL-3.0-or-later). */
+const SOURCE_URL = 'https://github.com/coviyarce/narsil'
 
 // The mirror's own copy wins when it is in the repository; the root file is the record otherwise.
 const mirrored = import.meta.glob('../../../samples/LICENCES.md', { query: '?raw', import: 'default', eager: true })
@@ -23,13 +30,21 @@ const props = defineProps({
   modelValue: { type: Boolean, default: false },
   version: { type: String, default: '' },
   commit: { type: String, default: '' },
-  sourceUrl: { type: String, default: '' },
-  licences: { type: String, default: '' }
+  sourceUrl: { type: String, default: SOURCE_URL },
+  licences: { type: String, default: '' },
+  /** The public build lists only the sample packs it loads. */
+  publicBuild: { type: Boolean, default: PUBLIC_BUILD }
 })
 const emit = defineEmits(['update:modelValue'])
 
-const text = computed(() => props.licences || bundled)
-const credits = computed(() => creditLines(text.value))
+const text = computed(() => props.licences || (props.publicBuild ? publicLicenceMarkdown(sampleManifest) : bundled))
+// The public build credits every pack it loads (the courtesy credits too), not only the ones that require it.
+const credits = computed(() => {
+  const required = creditLines(text.value)
+  if (props.licences || !props.publicBuild) return required
+  const all = sampleManifest.packs.filter((p) => p.public === true).map((p) => p.credit)
+  return [...new Set([...required, ...all])]
+})
 const licenceHtml = computed(() => renderMarkdown(text.value))
 </script>
 
@@ -58,23 +73,21 @@ const licenceHtml = computed(() => renderMarkdown(text.value))
             <a href="https://coviyarce.github.io/covi-pi-1/" rel="noopener noreferrer">https://coviyarce.github.io/covi-pi-1/</a>
           </li>
         </ul>
-        <p>The other sample packs are free to use and need no credit. Their licences are listed below.</p>
+        <p>Every sample pack is free to use and redistribute. Their licences are listed below.</p>
       </section>
 
       <section aria-labelledby="ns-about-strudel">
         <h3 id="ns-about-strudel" class="ns-about__h">Strudel and the source</h3>
         <p data-agpl>
-          Narsil is built on <a href="https://strudel.cc" rel="noopener noreferrer">Strudel</a>, which is free software under the
+          Narsil is built on <a href="https://strudel.cc" rel="noopener noreferrer">Strudel</a> (by the Strudel contributors), which is free software under the
           GNU Affero General Public License, version 3 or later (AGPL-3.0-or-later). Narsil as a whole is therefore also
           offered under the AGPL-3.0-or-later.
         </p>
         <p data-source-policy>
-          Source policy: Narsil runs only on its owner's private network, and its source code is available on request to
-          anyone who uses it. If Narsil is ever opened to other people, the complete source of the running version will be
-          offered here.
-          <template v-if="sourceUrl">
-            <a :href="sourceUrl" rel="noopener noreferrer">Source code</a>.
-          </template>
+          Source code:
+          <a :href="sourceUrl" rel="noopener noreferrer">{{ sourceUrl }}</a>
+          (AGPL-3.0-or-later, because it includes Strudel). Anyone who uses Narsil can get the complete source of the
+          running version there.
         </p>
       </section>
 
